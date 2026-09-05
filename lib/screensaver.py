@@ -350,7 +350,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         date = self._get_random_date()
         args["takenAfter"] = f"{date}T00:00:00.000Z"
         args["takenBefore"] = f"{date}T23:59:59.999Z"
-        args["withExif"] = "true"
+        args["withExif"] = True
         all_images_for_date = []
         for page in self.immichapi.search_metadata(args):
             for item in page:

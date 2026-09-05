@@ -9,3 +9,5 @@ v1.2.0
 - Added option to only use images from selected albums
 - Now retrieves thumbnails for heic and heif images
 - Improved error handling for network connections
+v1.2.1
+- Fixed /api/search/metadata API call to use boolean True rather than string "true" for value of "withExif" arg.
