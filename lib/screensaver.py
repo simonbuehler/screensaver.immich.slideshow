@@ -87,6 +87,20 @@ ADDON_ID = ADDON.getAddonInfo('id')
 ADDON_NAME = ADDON.getAddonInfo('name')
 ADDON_USERDATA_FOLDER = Path(xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}"))
 IMMICH_TEMP_FILE_EXTENSION = '.immich-tmp'
+def _temp_folder():
+    # Downloaded pictures live in RAM when possible: one original every few seconds would wear the SSD.
+    # Kodi has no RAM path of its own (special://temp is on disk), /dev/shm is the Linux one.
+    ram = Path('/dev/shm') / ADDON_ID
+    try:
+        ram.mkdir(parents=True, exist_ok=True)
+        test = ram / '.write-test'
+        test.write_bytes(b'')
+        test.unlink()
+        return ram
+    except OSError:
+        return ADDON_USERDATA_FOLDER
+
+TEMP_FOLDER = _temp_folder()
 ALBUMS_FILE = ADDON_USERDATA_FOLDER / "selected_albums.json"
 
 # Formats that can be displayed in a slideshow
@@ -244,7 +258,11 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.winid = xbmcgui.Window(xbmcgui.getCurrentWindowDialogId())
         # Get image and background controls from the xml
         self.image_controls = (self.getControl(1), self.getControl(2))
-        self.screen_size = (self.winid.getWidth(), self.winid.getHeight())
+        # Real output size (the skin always counts in 1920x1080, also on a 4K screen)
+        try:
+            self.screen_size = (int(xbmc.getInfoLabel('System.ScreenWidth')), int(xbmc.getInfoLabel('System.ScreenHeight')))
+        except ValueError:
+            self.screen_size = (1920, 1080)
         self.background_controls = (self.getControl(3), self.getControl(4))
         # set the properties based on user settings
         self._set_prop('Dim', self.setting_dim)
@@ -905,7 +923,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
     
     def _get_local_filename_for_image(self, image):
         # We store the downloaded images in the addon's userdata folder
-        return str(ADDON_USERDATA_FOLDER / (image['id'] + IMMICH_TEMP_FILE_EXTENSION))
+        return str(TEMP_FOLDER / (image['id'] + IMMICH_TEMP_FILE_EXTENSION))
 
     def _get_image_info(self, image):
         info = {}
@@ -1051,7 +1069,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 keep.add(image['local_path'])
                 keep.add(image.get('background'))
         try:
-            for file in ADDON_USERDATA_FOLDER.glob(f"*{IMMICH_TEMP_FILE_EXTENSION}"):
+            for file in TEMP_FOLDER.glob(f"*{IMMICH_TEMP_FILE_EXTENSION}"):
                 # Young files belong to the picture that is being prepared in the background
                 if str(file) not in keep and (exiting or file.stat().st_mtime < time.time() - 120):
                     file.unlink(missing_ok=True)
