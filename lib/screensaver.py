@@ -116,6 +116,7 @@ MAX_EXHAUSTED_DAYS = 10     # days in a row with only known pictures, then known
 # Descriptions written by the camera, not by a person
 CAMERA_TEXT = re.compile(r'(?i)^(olympus digital camera|dcim\\.*|creator: gd-jpeg.*|intel\(r\) jpeg.*|[\W_]*)$')
 FADE_MS = 1500          # same value as the fades in the skin xml
+PRELOAD_S = 0.4         # time for Kodi to load a picture into the hidden control before it fades in
 WEEKDAYS = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
 MONTHS = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
           'Oktober', 'November', 'Dezember')
@@ -139,6 +140,10 @@ class Screensaver(xbmcgui.WindowXMLDialog):
     paused_since = 0
     pos = -1
     pin_ok = False
+    prefetch = None
+    prefetch_result = None
+    screen_size = (1920, 1080)
+    switched_at = 0
     setting_otherkeys = True
     setting_pausemax = 15
     setting_deletepin = ''
@@ -239,6 +244,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.winid = xbmcgui.Window(xbmcgui.getCurrentWindowDialogId())
         # Get image and background controls from the xml
         self.image_controls = (self.getControl(1), self.getControl(2))
+        self.screen_size = (self.winid.getWidth(), self.winid.getHeight())
         self.background_controls = (self.getControl(3), self.getControl(4))
         # set the properties based on user settings
         self._set_prop('Dim', self.setting_dim)
@@ -404,7 +410,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             if due:
                 oldest = min(self.shown_memories.get(day, 0) for day in due)
                 day = random.choice([d for d in due if self.shown_memories.get(d, 0) == oldest])
-                self.shown_memories[day] = now
+                with self.shown_lock:
+                    self.shown_memories[day] = now
                 return day
         # Square root: years with many days come more often, but do not push out the others
         days = self.days
@@ -414,7 +421,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             day = random.choice(days[year])
             if day not in self.shown_days:
                 break
-        self.shown_days[day] = now
+        with self.shown_lock:
+            self.shown_days[day] = now
         return day
 
     def _load_shown(self):
@@ -428,15 +436,17 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.shown_images = dict(data.get('images') or {})
         self.shown_saved = time.monotonic()
         self.exhausted_days = 0
+        self.shown_lock = threading.Lock()
 
     def _save_shown(self, force=False):
         if not hasattr(self, 'shown_images') or (not force and time.monotonic() - self.shown_saved < SHOWN_SAVE_EVERY):
             return
         self.shown_saved = time.monotonic()
         newest = lambda d, n: dict(sorted(d.items(), key=lambda kv: kv[1])[-n:])
-        self.shown_days = newest(self.shown_days, SHOWN_DAYS)
-        self.shown_images = newest(self.shown_images, SHOWN_IMAGES)
-        self.shown_memories = {d: t for d, t in self.shown_memories.items() if time.time() - t < 2 * 86400}
+        with self.shown_lock:
+            self.shown_days = newest(self.shown_days, SHOWN_DAYS)
+            self.shown_images = newest(self.shown_images, SHOWN_IMAGES)
+            self.shown_memories = {d: t for d, t in self.shown_memories.items() if time.time() - t < 2 * 86400}
         try:
             temp = SHOWN_FILE.with_suffix('.new')
             temp.write_text(json.dumps({'days': self.shown_days, 'memories': self.shown_memories,
@@ -470,6 +480,47 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         # Blurred background and the texts of a picture
         image['background'] = self._make_background(image['local_path'])
         image.update(self._get_image_info(image))
+        self._make_display(image)
+
+    def _make_display(self, image):
+        # Originals: turned upright and scaled to the screen here, so Kodi only loads a small file
+        # (Kodi scales them to the screen anyway, but slowly and while the fade is already running)
+        if self.setting_usePreview:
+            return
+        original = image['local_path']
+        try:
+            target = original.replace(IMMICH_TEMP_FILE_EXTENSION, '-show' + IMMICH_TEMP_FILE_EXTENSION)
+            with Image.open(original) as img:
+                img.draft('RGB', self.screen_size)
+                img = ImageOps.exif_transpose(img).convert('RGB')
+                img.thumbnail(self.screen_size, getattr(Image, 'Resampling', Image).LANCZOS)
+                img.save(target, 'JPEG', quality=95, subsampling=0)
+            image['local_path'] = target
+            image['upright'] = True
+            os.unlink(original)
+        except Exception as e:
+            log(f"Scaling the original failed: {e}")
+
+    def _next_new(self, stream):
+        # The next new picture is downloaded and prepared while the current one is on screen
+        if self.prefetch is None:
+            self._start_prefetch(stream)
+        while self.prefetch.is_alive():
+            self._sleep(0.05)
+        result, self.prefetch = self.prefetch_result, None
+        if isinstance(result, BaseException):
+            raise result
+        self._start_prefetch(stream)
+        return result
+
+    def _start_prefetch(self, stream):
+        def run():
+            try:
+                self.prefetch_result = next(stream)
+            except BaseException as e:
+                self.prefetch_result = e
+        self.prefetch = threading.Thread(target=run, daemon=True)
+        self.prefetch.start()
 
     def _start_show(self):
         # start with first image control
@@ -484,7 +535,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 self.pos += 1
                 image, fastmode, first_in_group, last_in_group = self.history[self.pos]
             else:
-                entry = next(stream)
+                entry = self._next_new(stream)
                 self.history.append(entry)
                 self._trim_history()
                 self.pos = len(self.history) - 1
@@ -495,7 +546,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 if 'background' not in image:
                     self._prepare(image)
             if not image.get('shown'):
-                self.shown_images[image['id']] = int(time.time())
+                with self.shown_lock:
+                    self.shown_images[image['id']] = int(time.time())
                 self._save_shown()
             image['shown'] = True
             if 'background' in image:
@@ -505,8 +557,11 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             # Compute the motion before anything changes on screen
             timetowait, animation = self.get_animimation(image, fastmode, first_in_group, last_in_group, control_index)
 
-            # Show the slide with animations
+            # Show the slide with animations. The control is fully faded out here (see _wait), so the new
+            # picture can load in it unseen; big originals would otherwise pop up in the middle of the fade
             self.image_controls[control_index].setImage(image['local_path'], False)
+            if not fastmode:
+                self._sleep(PRELOAD_S)
             # Background, text and both pictures all react to these properties at the same moment
             self._set_prop('Background', str(control_index))
             self._set_prop('Info', str(control_index))
@@ -514,6 +569,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.image_controls[control_index].setAnimations(animation)
             # About to show images, so turn off splash screen
             self._set_prop('Splash', 'hide')
+            self.switched_at = time.monotonic()
 
             # display the image for the specified amount of time, or until Left or Right
             if self._wait(timetowait / 1000) == 'prev':
@@ -538,6 +594,10 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             del self.history[0]
             del sizes[0]
 
+    def _sleep(self, seconds):
+        if self.Monitor.waitForAbort(seconds) or self.closed:
+            raise ScreensaverAbortException
+
     def _aborted(self):
         return self.closed or self.Monitor.abortRequested()
 
@@ -560,7 +620,11 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             if command == 'delete':
                 command = self._delete_current()
             if command in ('next', 'prev'):
-                return command
+                if now - self.switched_at < FADE_MS / 1000:
+                    # The other control is still fading out and gets the next picture: wait for the end
+                    self.command = self.command or command
+                else:
+                    return command
             if self.paused:
                 if now - self.paused_since > self.setting_pausemax * 60:
                     self._set_paused(False)
@@ -931,7 +995,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         screen_h = self.winid.getHeight()
         img_w, img_h = imagesize.get(image['local_path'])
         # immich previews are already upright, originals may still need the EXIF rotation
-        if not self.setting_usePreview and image['Orientation'] in ('5', '6', '7', '8'):
+        if not self.setting_usePreview and not image.get('upright') and image['Orientation'] in ('5', '6', '7', '8'):
             img_w, img_h = img_h, img_w
         if img_w <= 0 or img_h <= 0:
             return slideshow_ms, [fade_in, fade_out]
@@ -988,7 +1052,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 keep.add(image.get('background'))
         try:
             for file in ADDON_USERDATA_FOLDER.glob(f"*{IMMICH_TEMP_FILE_EXTENSION}"):
-                if str(file) not in keep:
+                # Young files belong to the picture that is being prepared in the background
+                if str(file) not in keep and (exiting or file.stat().st_mtime < time.time() - 120):
                     file.unlink(missing_ok=True)
         except:
             pass
