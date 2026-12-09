@@ -106,6 +106,13 @@ MIN_SHORT_SIDE = 450
 MAX_RATIO = 5
 MAX_NAMES = 6
 MIN_GAP = 45                # seconds between two shown pictures of a day, if there are enough others
+# Memory of what was shown, kept across starts of the show (2026-12-09)
+SHOWN_FILE = ADDON_USERDATA_FOLDER / "shown.json"
+SHOWN_DAYS = 500            # these days are avoided when another one is free
+SHOWN_IMAGES = 10000        # these pictures are avoided while a day still has others
+MEMORY_GAP = 3 * 3600       # a "Heute vor X Jahren" day comes back after this many seconds at the earliest
+SHOWN_SAVE_EVERY = 600      # seconds; the file lives on the USB stick
+MAX_EXHAUSTED_DAYS = 10     # days in a row with only known pictures, then known ones are fine again
 # Descriptions written by the camera, not by a person
 CAMERA_TEXT = re.compile(r'(?i)^(olympus digital camera|dcim\\.*|creator: gd-jpeg.*|intel\(r\) jpeg.*|[\W_]*)$')
 FADE_MS = 1500          # same value as the fades in the skin xml
@@ -186,6 +193,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.immichapi.close() 
              # Delete any temporary image files that have been retrieved
             self._delete_temporary_files(exiting=True)
+            self._save_shown(force=True)
             # Close everything
             if self.frame:
                 keymap_off()
@@ -326,9 +334,9 @@ class Screensaver(xbmcgui.WindowXMLDialog):
     def _init_days(self):
         # self.days: {'YYYY': ['YYYY-MM-DD', ...]}, read from the weekly list
         self.days = {}
-        self.recent_days = []
         self.memories = []
         self.memories_for = None
+        self._load_shown()
         if self.setting_albums or self.setting_favsOnly or self.setting_dbdates:
             return
         self._load_days()
@@ -380,31 +388,62 @@ class Screensaver(xbmcgui.WindowXMLDialog):
 
     def _pick_day(self):
         today = datetime.now()
-        # A shuffled round through all earlier years with pictures from today's calendar day
+        now = time.time()
+        # All earlier years with pictures from today's calendar day
         if self.memories_for != today.date():
             self.memories_for = today.date()
             self.memories = [day for year, days in self.days.items() for day in days
                              if FIRST_EXACT_YEAR <= int(year) < today.year and day[5:] == today.strftime('%m-%d')]
-            random.shuffle(self.memories)
-            self.memory_index = 0
-            # Start with a memory when there is one
+            # Start with a memory when one is due
             memory_now = True
         else:
             memory_now = random.random() < MEMORY_SHARE
-        if self.memories and memory_now:
-            day = self.memories[self.memory_index % len(self.memories)]
-            self.memory_index += 1
-            return day
+        if memory_now:
+            # Only memories that were not shown for a while, the longest waiting first
+            due = [day for day in self.memories if now - self.shown_memories.get(day, 0) > MEMORY_GAP]
+            if due:
+                oldest = min(self.shown_memories.get(day, 0) for day in due)
+                day = random.choice([d for d in due if self.shown_memories.get(d, 0) == oldest])
+                self.shown_memories[day] = now
+                return day
         # Square root: years with many days come more often, but do not push out the others
         days = self.days
         years = list(days)
         for _ in range(20):
             year = random.choices(years, [len(days[y]) ** 0.5 for y in years])[0]
             day = random.choice(days[year])
-            if day not in self.recent_days:
+            if day not in self.shown_days:
                 break
-        self.recent_days = (self.recent_days + [day])[-300:]
+        self.shown_days[day] = now
         return day
+
+    def _load_shown(self):
+        # {'days': {day: time}, 'memories': {day: time}, 'images': {id: time}}
+        try:
+            data = json.loads(SHOWN_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            data = {}
+        self.shown_days = dict(data.get('days') or {})
+        self.shown_memories = dict(data.get('memories') or {})
+        self.shown_images = dict(data.get('images') or {})
+        self.shown_saved = time.monotonic()
+        self.exhausted_days = 0
+
+    def _save_shown(self, force=False):
+        if not hasattr(self, 'shown_images') or (not force and time.monotonic() - self.shown_saved < SHOWN_SAVE_EVERY):
+            return
+        self.shown_saved = time.monotonic()
+        newest = lambda d, n: dict(sorted(d.items(), key=lambda kv: kv[1])[-n:])
+        self.shown_days = newest(self.shown_days, SHOWN_DAYS)
+        self.shown_images = newest(self.shown_images, SHOWN_IMAGES)
+        self.shown_memories = {d: t for d, t in self.shown_memories.items() if time.time() - t < 2 * 86400}
+        try:
+            temp = SHOWN_FILE.with_suffix('.new')
+            temp.write_text(json.dumps({'days': self.shown_days, 'memories': self.shown_memories,
+                                        'images': self.shown_images}, separators=(',', ':')), encoding='utf-8')
+            temp.replace(SHOWN_FILE)
+        except Exception as e:
+            log(f"Saving shown pictures failed: {e}")
 
     def _new_images(self):
         # Endless stream of downloaded pictures: (image, fastmode, first_in_group, last_in_group)
@@ -455,6 +494,9 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 fastmode = False
                 if 'background' not in image:
                     self._prepare(image)
+            if not image.get('shown'):
+                self.shown_images[image['id']] = int(time.time())
+                self._save_shown()
             image['shown'] = True
             if 'background' in image:
                 # Add background image and texts to the gui
@@ -602,6 +644,15 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 raise ScreensaverAbortException
             return []
         self.empty_date_count = 0
+        # Leave out pictures that were shown lately; a day with only those is skipped
+        fresh = [image for image in all_images_for_date if image['id'] not in self.shown_images]
+        if not fresh:
+            self.exhausted_days += 1
+            if self.exhausted_days <= MAX_EXHAUSTED_DAYS:
+                return []
+            fresh = all_images_for_date
+        self.exhausted_days = 0
+        all_images_for_date = fresh
         if self.setting_limit and not self.setting_burst:
             return [[image] for image in self._spread_images(all_images_for_date)]
         image_groupings = self._group_images(all_images_for_date)
