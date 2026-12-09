@@ -21,24 +21,24 @@
 				<control type="image" id="3">
 					<description>background image 1</description>
 					<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Background),0)">
-						<effect type="fade" start="0" end="100" time="1000"/>
+						<effect type="fade" start="0" end="100" time="1500"/>
 					</animation>
 					<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Background),1)">
-						<effect type="fade" start="100" end="0" time="1000"/>
+						<effect type="fade" start="100" end="0" time="1500"/>
 					</animation>
 					<aspectratio>scale</aspectratio>
-					<texture background="true" colordiffuse="40FFFFFF"></texture>
+					<texture background="true" colordiffuse="66FFFFFF"></texture>
 				</control>
 				<control type="image" id="4">
 					<description>background image 2</description>
 					<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Background),1)">
-						<effect type="fade" start="0" end="100" time="1000"/>
+						<effect type="fade" start="0" end="100" time="1500"/>
 					</animation>
 					<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Background),0)">
-						<effect type="fade" start="100" end="0" time="1000"/>
+						<effect type="fade" start="100" end="0" time="1500"/>
 					</animation>					
 					<aspectratio>scale</aspectratio>
-					<texture background="true" colordiffuse="40FFFFFF"></texture>
+					<texture background="true" colordiffuse="66FFFFFF"></texture>
 				</control>
 			</control>
 			<control type="image" id="1">
@@ -64,10 +64,10 @@
 			<control type="button" id="101">
 				<description>album</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1) + !String.IsEqual(Window.Property(Screensaver.NoFade),1)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -80,10 +80,10 @@
 			<control type="button" id="102">
 				<description>headline</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1) + !String.IsEqual(Window.Property(Screensaver.NoFade),1)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -96,10 +96,10 @@
 			<control type="button" id="103">
 				<description>caption</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1) + !String.IsEqual(Window.Property(Screensaver.NoFade),1)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -112,10 +112,10 @@
 			<control type="button" id="104">
 				<description>location</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1) + !String.IsEqual(Window.Property(Screensaver.NoFade),1)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -133,10 +133,10 @@
 			<control type="button" id="105">
 				<description>date and time</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1) + !String.IsEqual(Window.Property(Screensaver.NoFade),1)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -222,10 +222,10 @@
 			<control type="button" id="201">
 				<description>album</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -238,10 +238,10 @@
 			<control type="button" id="202">
 				<description>headline</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -254,10 +254,10 @@
 			<control type="button" id="203">
 				<description>caption</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -270,10 +270,10 @@
 			<control type="button" id="204">
 				<description>location</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -291,10 +291,10 @@
 			<control type="button" id="205">
 				<description>date and time</description>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),1)">
-					<effect type="fade" start="0" end="100" time="1000"/>
+					<effect type="fade" start="0" end="100" time="1500"/>
 				</animation>
 				<animation type="Conditional" condition="String.IsEqual(Window.Property(Screensaver.Info),0)">
-					<effect type="fade" start="100" end="0" time="1000"/>
+					<effect type="fade" start="100" end="0" time="1500"/>
 				</animation>
 				<height>36</height>
 				<width>auto</width>
@@ -397,7 +397,7 @@
 				<font>font13</font>
 				<textcolor>ddFFFFFF</textcolor>
 				<shadowcolor>FF000000</shadowcolor>
-				<label>[B]$INFO[System.Time(hh:mm xx)][/B]</label>
+				<label>[B]$INFO[System.Time(HH:mm)][/B]</label>
 			</control>
 			<control type="group">
 				<description>Time -- for metropolis skin</description>

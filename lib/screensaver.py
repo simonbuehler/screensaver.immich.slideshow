@@ -62,11 +62,15 @@ import xbmcvfs
 import os
 import sys
 import random
+import re
 import time
 import json
-from datetime import datetime
+import threading
+import requests
+from datetime import datetime, timedelta
 from pathlib import Path
 from iptcinfo3 import IPTCInfo
+from PIL import Image, ImageFilter, ImageOps
 # Turn off all the warnings from IPTCInfo
 import logging
 logging.getLogger("iptcinfo").setLevel(logging.ERROR)
@@ -89,18 +93,49 @@ PICTURE_FORMATS = ('bmp', 'jpeg', 'jpg', 'gif', 'png', 'tiff', 'mng', 'ico', 'pc
 MAX_CONSECUTIVE_EMPTY_DATES = 25
 EXCEPTION_TYPE_NOT_HANDLED = 30940
 
+# Local changes (2026-12-08): German date and country names, blurred background,
+# gentle random motion, old picture fades out exactly when the new one fades in.
+# Also: every day has the same chance within its year and big years are damped, "Heute vor X Jahren",
+# names of recognised people, tiny pictures and film strip scans are skipped.
+DAYS_FILE = ADDON_USERDATA_FOLDER / "days.json"
+DAYS_MAX_AGE = 7 * 86400    # rebuild the list of days once a week
+MEMORY_SHARE = 0.2          # share of the groups that are "Heute vor X Jahren"
+FIRST_EXACT_YEAR = 2000     # older pictures (slides) mostly have an estimated day
+MIN_SHORT_SIDE = 450
+MAX_RATIO = 5
+MAX_NAMES = 6
+MIN_GAP = 45                # seconds between two shown pictures of a day, if there are enough others
+# Descriptions written by the camera, not by a person
+CAMERA_TEXT = re.compile(r'(?i)^(olympus digital camera|dcim\\.*|creator: gd-jpeg.*|intel\(r\) jpeg.*|[\W_]*)$')
+FADE_MS = 1500          # same value as the fades in the skin xml
+WEEKDAYS = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
+MONTHS = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
+          'Oktober', 'November', 'Dezember')
+COUNTRIES = {
+    'Germany': 'Deutschland', 'France': 'Frankreich', 'Mexico': 'Mexiko', 'Austria': 'Österreich',
+    'Italy': 'Italien', 'Switzerland': 'Schweiz', 'Spain': 'Spanien', 'The Netherlands': 'Niederlande',
+    'Netherlands': 'Niederlande', 'Poland': 'Polen', 'Croatia': 'Kroatien', 'Sweden': 'Schweden',
+    'Czechia': 'Tschechien', 'Norway': 'Norwegen', 'Belgium': 'Belgien', 'Denmark': 'Dänemark',
+    'Greece': 'Griechenland', 'Turkey': 'Türkei', 'Hungary': 'Ungarn', 'Slovenia': 'Slowenien',
+    'United Kingdom': 'Großbritannien', 'Ireland': 'Irland', 'Luxembourg': 'Luxemburg',
+    'Iceland': 'Island', 'Finland': 'Finnland', 'Morocco': 'Marokko', 'Egypt': 'Ägypten',
+    'United States of America': 'USA', 'United States': 'USA',
+}
+
 class Screensaver(xbmcgui.WindowXMLDialog):
     def __init__(self, *args, **kwargs):
         pass
 
     def onInit(self):
         try:
+            self.closed = False
             # Init the monitor class to catch onscreensaverdeactivated calls
             self.Monitor = MyMonitor(action = self._exit)
             self._get_addon_settings()
             self._set_ui_controls()
             self._initialize_immich()
             self._validate_settings()
+            self._init_days()
             if (self.setting_dbdates):
                 # Asked to get unique date lists from the database, so try to get them
                 try:
@@ -264,6 +299,89 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         random.shuffle(distinct_dates)
         return distinct_dates
 
+    def _init_days(self):
+        # self.days: {'YYYY': ['YYYY-MM-DD', ...]}, read from the weekly list
+        self.days = {}
+        self.recent_days = []
+        self.memories = []
+        self.memories_for = None
+        if self.setting_albums or self.setting_favsOnly or self.setting_dbdates:
+            return
+        self._load_days()
+        try:
+            age = time.time() - DAYS_FILE.stat().st_mtime
+        except OSError:
+            age = DAYS_MAX_AGE + 1
+        if not self.days or age > DAYS_MAX_AGE:
+            threading.Thread(target=self._build_days, daemon=True).start()
+
+    def _load_days(self):
+        try:
+            days = {}
+            for day in json.loads(DAYS_FILE.read_text(encoding='utf-8')):
+                days.setdefault(day[:4], []).append(day)
+            self.days = days
+        except Exception:
+            pass
+
+    def _build_days(self):
+        # Runs in the background; until it is done the old list or the original random choice is used
+        try:
+            started = time.time()
+            base = self.setting_URL.rstrip('/') + '/api/timeline/'
+            found = set()
+            with requests.Session() as session:
+                session.headers.update({'x-api-key': self.setting_APIKey, 'Accept': 'application/json'})
+                def get(path, **params):
+                    resp = session.get(base + path, params={'visibility': 'timeline', **params}, timeout=(2, 20))
+                    resp.raise_for_status()
+                    return resp.json()
+                for bucket in get('buckets'):
+                    if self.closed or self.Monitor.abortRequested():
+                        return
+                    data = get('bucket', timeBucket=bucket['timeBucket'])
+                    for created, offset, is_image in zip(data['fileCreatedAt'], data['localOffsetHours'], data['isImage']):
+                        if is_image:
+                            local = datetime.fromisoformat(created[:19]) + timedelta(hours=offset)
+                            found.add(local.strftime('%Y-%m-%d'))
+            if not found:
+                return
+            temp = DAYS_FILE.with_suffix('.new')
+            temp.write_text(json.dumps(sorted(found)), encoding='utf-8')
+            temp.replace(DAYS_FILE)
+            self._load_days()
+            log(f"List of days built: {len(found)} days in {time.time() - started:.0f} s", level=xbmc.LOGINFO)
+        except Exception as e:
+            log(f"List of days failed: {type(e).__name__}")
+
+    def _pick_day(self):
+        today = datetime.now()
+        # A shuffled round through all earlier years with pictures from today's calendar day
+        if self.memories_for != today.date():
+            self.memories_for = today.date()
+            self.memories = [day for year, days in self.days.items() for day in days
+                             if FIRST_EXACT_YEAR <= int(year) < today.year and day[5:] == today.strftime('%m-%d')]
+            random.shuffle(self.memories)
+            self.memory_index = 0
+            # Start with a memory when there is one
+            memory_now = True
+        else:
+            memory_now = random.random() < MEMORY_SHARE
+        if self.memories and memory_now:
+            day = self.memories[self.memory_index % len(self.memories)]
+            self.memory_index += 1
+            return day
+        # Square root: years with many days come more often, but do not push out the others
+        days = self.days
+        years = list(days)
+        for _ in range(20):
+            year = random.choices(years, [len(days[y]) ** 0.5 for y in years])[0]
+            day = random.choice(days[year])
+            if day not in self.recent_days:
+                break
+        self.recent_days = (self.recent_days + [day])[-300:]
+        return day
+
     def _start_show(self):
         # start with first image control
         control_index = 0
@@ -290,28 +408,40 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                     last_in_group  = image is image_group[-1]
                     if not fastmode or (fastmode and (first_in_group or last_in_group)):
                         # Add background image to gui
-                        self.background_controls[control_index].setImage(image['local_path'], False)
-                        self._set_prop('Background', str(control_index))
+                        background = self._make_background(image['local_path'])
+                        self.background_controls[control_index].setImage(background, False)
                         # assign all of the requested and available info to the image
                         info = self._get_image_info(image)
                         image.update(info)
                         # Add image info to slide
                         self._set_info_fields(image, control_index)
-                        self._set_prop('Info', str(control_index))
+                    # Compute the motion before anything changes on screen
+                    timetowait, animation = self.get_animimation(image, fastmode, first_in_group, last_in_group, control_index)
 
                     # Show the slide with animations
                     self.image_controls[control_index].setImage(image['local_path'], False)
-                    timetowait, animation = self.get_animimation(image, fastmode, first_in_group, last_in_group)
+                    # Background, text and both pictures all react to these properties at the same moment
+                    self._set_prop('Background', str(control_index))
+                    self._set_prop('Info', str(control_index))
+                    self._set_prop('Picture', str(control_index))
                     self.image_controls[control_index].setAnimations(animation)
                     # About to show images, so turn off splash screen
                     self._set_prop('Splash', 'hide')
 
                     # display the image for the specified amount of time
-                    if self.Monitor.waitForAbort(timetowait / 1000):
-                        raise ScreensaverAbortException
+                    self._wait(timetowait / 1000)
 
+                    self._delete_temporary_files()
                     # swap to next image control
                     control_index = 0 if control_index == 1 else 1
+
+    def _wait(self, seconds):
+        # Short steps: a key press closes the window but does not end waitForAbort, and Kodi
+        # cannot start the screensaver again while this script is still running
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            if self.Monitor.waitForAbort(min(left, 0.25)) or self.closed:
+                raise ScreensaverAbortException
 
     def _get_image_groupings(self, update=False):    
         all_images_for_date = self._fetch_images_for_date()
@@ -323,6 +453,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 raise ScreensaverAbortException
             return []
         self.empty_date_count = 0
+        if self.setting_limit and not self.setting_burst:
+            return [[image] for image in self._spread_images(all_images_for_date)]
         image_groupings = self._group_images(all_images_for_date)
         # Return the requested number of pictures
         if self.setting_limit == 0 or (len(image_groupings) <= self.setting_limit):
@@ -336,6 +468,29 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 offset = self.offset_adjustment
             return image_groupings[offset:offset+self.setting_limit]
 
+    def _spread_images(self, images):
+        # Random pictures spread over the whole day, in time order, avoiding near-identical neighbours
+        limit = self.setting_limit
+        images = sorted(images, key=lambda x: (x['localDateTime'], x['originalFileName']))
+        times = [datetime.fromisoformat(image['localDateTime'][:19]).timestamp() for image in images]
+        order = random.sample(range(len(images)), len(images))
+        if int(images[0]['localDateTime'][:4]) < FIRST_EXACT_YEAR:
+            # The time of old slides is estimated and says nothing about similarity
+            return [images[i] for i in sorted(order[:limit])]
+        chosen = []
+        gap = max(MIN_GAP, (times[-1] - times[0]) / (limit * 1.5))
+        while True:
+            for i in order:
+                if len(chosen) < limit and all(abs(times[i] - times[c]) >= gap for c in chosen):
+                    chosen.append(i)
+            if len(chosen) >= limit or gap <= MIN_GAP:
+                break
+            gap = max(MIN_GAP, gap / 2)
+        # Many pictures within a short time: still show about a third of them
+        wanted = min(limit, (len(images) + 2) // 3)
+        chosen += [i for i in order if i not in chosen][:max(0, wanted - len(chosen))]
+        return [images[i] for i in sorted(chosen)]
+
     def _fetch_images_for_date(self):
         args = {}
         if self.setting_favsOnly:
@@ -348,12 +503,27 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 self.albumindex = 0
             args["albumIds"] = [self.current_album["id"]]
         date = self._get_random_date()
-        args["takenAfter"] = f"{date}T00:00:00.000Z"
-        args["takenBefore"] = f"{date}T23:59:59.999Z"
+        # immich compares UTC here: ask for a wider range and keep what was taken on that local day
+        date = str(date)
+        day = datetime.fromisoformat(date)
+        args["takenAfter"] = (day - timedelta(hours=14)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        args["takenBefore"] = (day + timedelta(hours=38)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
         args["withExif"] = True
+        args["withPeople"] = True
+        args["type"] = "IMAGE"
+        now = datetime.now()
+        years = now.year - day.year
+        memory = None
+        if years > 0 and day.year >= FIRST_EXACT_YEAR and (day.month, day.day) == (now.month, now.day):
+            memory = 'Heute vor einem Jahr' if years == 1 else f'Heute vor {years} Jahren'
         all_images_for_date = []
         for page in self.immichapi.search_metadata(args):
             for item in page:
+                if item['localDateTime'][:10] != date or item.get('visibility', 'timeline') != 'timeline':
+                    continue
+                short, long = sorted((item.get('width') or 0, item.get('height') or 0))
+                if short and (short < MIN_SHORT_SIDE or long / short > MAX_RATIO):
+                    continue
                 if item["originalMimeType"].lower().endswith(PICTURE_FORMATS):
                     exifinfo = item['exifInfo']
                     image = {
@@ -367,11 +537,32 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                         image['Country'] = exifinfo['country']
                         image['State'] = exifinfo['state']
                         image['City'] = exifinfo['city']
-                        image['Headline'] = exifinfo['description']
+                        image['Headline'] = self._clean_description(exifinfo['description'])
+                        image['Caption'] = self._people_names(item)
+                    if memory:
+                        image['AlbumName'] = memory
                     all_images_for_date.append(image)
         return all_images_for_date
 
+    def _clean_description(self, text):
+        # Slides carry their old label as "(Original: ...)" at the end
+        text = re.sub(r'\s*\(Original: .*\)\s*$', '', ' '.join((text or '').split()))
+        return '' if CAMERA_TEXT.match(text) else text
+
+    def _people_names(self, item):
+        names = []
+        for person in item.get('people') or []:
+            name = (person.get('name') or '').strip()
+            if name and not person.get('isHidden') and name not in names:
+                names.append(name)
+        more = len(names) - MAX_NAMES
+        if more > 0:
+            names = names[:MAX_NAMES] + [f'+ {more} weitere']
+        return ', '.join(names)
+
     def _get_random_date(self):
+        if self.days:
+            return self._pick_day()
         if (self.setting_dbdates):
             # Get some random date that at least one of the pictures was taken (each date is the single element of a list)
             if (self.setting_albums):
@@ -458,8 +649,13 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         # Get extra info for this image
         if self.setting_date:
             imgdatetime = image['localDateTime'][:18]
-            info['Date'] = time.strftime('%A %B %e, %Y',time.strptime(imgdatetime, '%Y-%m-%dT%H:%M:%S'))
-            info['Time'] = time.strftime('%I:%M %p',time.strptime(imgdatetime, '%Y-%m-%dT%H:%M:%S'))
+            taken = time.strptime(imgdatetime, '%Y-%m-%dT%H:%M:%S')
+            info['Date'] = f"{WEEKDAYS[taken.tm_wday]}, {taken.tm_mday}. {MONTHS[taken.tm_mon - 1]} {taken.tm_year}"
+            info['Time'] = f"{taken.tm_hour:02d}:{taken.tm_min:02d} Uhr"
+            if taken.tm_year < FIRST_EXACT_YEAR and taken.tm_mday == 15:
+                # Estimated date of an old slide
+                info['Date'] = None
+                info['Time'] = f"{MONTHS[taken.tm_mon - 1]} {taken.tm_year}"
         if self.setting_albums and self.setting_albumname:
             info['AlbumName'] = self.current_album['albumName']
         if self.setting_tags:
@@ -493,74 +689,94 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             return iptcinfo
 
     def _set_info_fields(self, image, order):
+        # Show "city, country"; the state only when there is no city
+        if image.get('Country'):
+            image['Country'] = COUNTRIES.get(image['Country'], image['Country'])
+        if image.get('City'):
+            image['State'] = None
         # Assign whatever info was found into the correct labels
         for prop in ('AlbumName', 'Headline', 'Caption', 'Sublocation', 'City', 'State', 'Country', 'Date', 'Time'):
-            if prop in image:
+            if image.get(prop):
                 self._set_prop(prop+str(order),image[prop])
             else: 
                 self._clear_prop(prop+str(order))
 
-    def get_animimation(self, image, fastmode, first_in_group, last_in_group):
+    def _make_background(self, filename):
+        # Strongly blurred, screen-filling copy of the picture (the skin xml dims it)
+        try:
+            target = filename.replace(IMMICH_TEMP_FILE_EXTENSION, '-bg' + IMMICH_TEMP_FILE_EXTENSION)
+            with Image.open(filename) as img:
+                img.draft('RGB', (480, 480))
+                img = ImageOps.exif_transpose(img).convert('RGB')
+                img = ImageOps.fit(img, (480, 270)).filter(ImageFilter.GaussianBlur(28))
+                img.save(target, 'JPEG', quality=92)
+            return target
+        except Exception as e:
+            log(f"Background blur failed: {e}")
+            return filename
+
+    def get_animimation(self, image, fastmode, first_in_group, last_in_group, control_index):
         if fastmode and not (first_in_group or last_in_group):
             return 30, []
-        FADE_FRACTION = 0.2
-        EXTRA_TIME_FRACTION = 0.25
         slideshow_ms = self.setting_time * 1000
-        fade_ms = min(slideshow_ms * FADE_FRACTION,2000)
+        other = 1 - control_index
+        # The fade out starts when the next picture is shown, however long its download takes
+        fade_in = ['conditional', f'effect=fade start=0 end=100 time={FADE_MS} reversible=false condition=true']
+        fade_out = ['conditional', f'effect=fade start=100 end=0 time={FADE_MS} reversible=false '
+                                   f'condition=String.IsEqual(Window.Property(Screensaver.Picture),{other})']
         if fastmode:
-            FADEIN_EFFECT =  ['conditional', f'effect=fade start=0 end=100 time={fade_ms} reversible=false condition=true']
-            FADEOUT_EFFECT = ['conditional', f'effect=fade start=100 end=0 time={fade_ms*2} delay={slideshow_ms+(2*fade_ms)} reversible=false condition=true']
-            if first_in_group:
-                return slideshow_ms / 2,[FADEIN_EFFECT]
-            else:
-                return slideshow_ms,[FADEOUT_EFFECT]
+            return (slideshow_ms / 2 if first_in_group else slideshow_ms), [fade_in, fade_out]
 
         screen_w = self.winid.getWidth()
         screen_h = self.winid.getHeight()
         img_w, img_h = imagesize.get(image['local_path'])
-        aspect_ratio = max(img_w, img_h) / min(img_w, img_h)
-        PANORAMA_RATIO = 1.85
-        if (self.setting_panorama and aspect_ratio >= PANORAMA_RATIO):
-            orientation = image['Orientation']
-            if img_w > img_h and orientation not in ("8", "6"):            # horizontal panorama
-                baseline_h = screen_w * (img_h / img_w)                    #   scale factor to make image height fit the screen
-                scale_start = scale_end = (screen_h / baseline_h) * 100.0  
-                scaled_w = screen_w * (scale_start / 100.0)                #   width of scaled image
-                slide_x = ((scaled_w / 2.0) - (screen_w / 2.0))            #   amount to shift to bring left side on screen
-                slide_y = 0                                                #   don't shift in y direction
-                total_ms = int(slideshow_ms * (scaled_w / screen_w))       #   increase the time so rate is the same
-                duration_ms = total_ms - ((slideshow_ms * EXTRA_TIME_FRACTION) * (scaled_w / screen_w))      #   fudge factor to make fading work
-            else:                                                          # verticalal panorama
-                baseline_w = screen_h * (img_h / img_w)                    #   scale factor to make image width fit the screen
-                scale_start = scale_end = (screen_w / baseline_w) * 100.0
-                scaled_h = screen_h * (scale_start / 100.0)                #   height of scaled image
-                slide_y = -((scaled_h / 2.0) - (screen_h / 2.0))           #   amount to shift to bring bottom on screen
-                slide_x = 0                                                #   dont shift in the x direction
-                total_ms = int(slideshow_ms * (scaled_h / screen_h))       #   increase the time so rate is the same
-                duration_ms = total_ms - ((slideshow_ms * EXTRA_TIME_FRACTION) * (scaled_h / screen_h))      #   fudge factor to make fading work
-        else: # Not a panorama slide
-            if self.setting_kenburns:
-                base_scale = 115 + self.setting_time
-                scale_h = screen_h * (base_scale / 100.0)
-                scale_w = screen_w * (base_scale / 100.0)
-                slide_x = random.randint(-1,1) * ((scale_w - screen_w) / 2.0)
-                slide_y = random.randint(-1,1) * ((scale_h - screen_h) / 2.0)
-                scale_start = base_scale if (slide_x,slide_y) != (0,0) else 100 
-                scale_end = base_scale * 1.2 if (slide_x,slide_y) != (0,0) else base_scale * 1.3
-            else: # Just crossfade
-                slide_x = slide_y = 0
-                scale_start = scale_end = 100
-            duration_ms = slideshow_ms
-            total_ms = slideshow_ms + (slideshow_ms * EXTRA_TIME_FRACTION)
+        # immich previews are already upright, originals may still need the EXIF rotation
+        if not self.setting_usePreview and image['Orientation'] in ('5', '6', '7', '8'):
+            img_w, img_h = img_h, img_w
+        if img_w <= 0 or img_h <= 0:
+            return slideshow_ms, [fade_in, fade_out]
+        fit = min(screen_w / img_w, screen_h / img_h)
+        shown_w, shown_h = img_w * fit, img_h * fit
 
-        zoom_ms = slide_ms = fadeout_start = total_ms + (slideshow_ms * FADE_FRACTION)
-        animation = [
-                        ["conditional", f"effect=fade  time={fade_ms}  start=0 end=100                                     condition=true"],
-                        ["conditional", f"effect=slide time={slide_ms} start={slide_x},{slide_y} end={-slide_x},{-slide_y} condition=true"],
-                        ["conditional", f"effect=zoom  time={zoom_ms}  start={scale_start} end={scale_end} center=auto     condition=true"],
-                        ["conditional", f"effect=fade  time={fade_ms}  start=100 end=0 delay={fadeout_start}               condition=true"],
-                    ]
-        return duration_ms, animation
+        duration_ms = slideshow_ms
+        start = end = (0, 0)
+        zoom_start = zoom_end = 100
+        PANORAMA_RATIO = 1.85
+        if self.setting_panorama and img_w / img_h >= PANORAMA_RATIO:
+            # Fill the height and travel from one end to the other
+            zoom_start = zoom_end = screen_h / shown_h * 100
+            full_w = shown_w * zoom_start / 100
+            duration_ms = int(slideshow_ms * min(full_w / screen_w, 3))
+            x = (full_w - screen_w) / 2 * random.choice((-1, 1))
+            start, end = (x, 0), (-x, 0)
+        elif self.setting_kenburns:
+            zoom = random.uniform(110, 117)
+            # How far the enlarged picture can move before its edge passes the normal position
+            x = shown_w * (zoom / 100 - 1) / 2 * random.choice((-1, 1))
+            y = shown_h * (zoom / 100 - 1) / 2 * random.choice((-1, 1))
+            effects = [e for e in ('in', 'out', 'horizontal', 'vertical', 'diagonal', 'in-move', 'out-move')
+                       if e != getattr(self, 'last_effect', None)]
+            effect = self.last_effect = random.choice(effects)
+            if effect in ('in', 'in-move'):
+                zoom_end = zoom
+                end = (x, y) if effect == 'in-move' else end
+            elif effect in ('out', 'out-move'):
+                zoom_start = zoom
+                start = (x, y) if effect == 'out-move' else start
+            else:
+                zoom_start = zoom_end = zoom
+                x = 0 if effect == 'vertical' else x
+                y = 0 if effect == 'horizontal' else y
+                start, end = (x, y), (-x, -y)
+
+        # Keep moving until the fade out is over, including some time for the next download
+        move_ms = int(duration_ms + FADE_MS + 500)
+        return duration_ms, [
+            fade_in,
+            ['conditional', f'effect=slide time={move_ms} start={start[0]:.1f},{start[1]:.1f} end={end[0]:.1f},{end[1]:.1f} reversible=false condition=true'],
+            ['conditional', f'effect=zoom time={move_ms} start={zoom_start:.2f} end={zoom_end:.2f} center=auto reversible=false condition=true'],
+            fade_out,
+        ]
 
     # Utility functions
     def _delete_temporary_files(self, exiting=False):
@@ -579,6 +795,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
 
     def _exit(self):
         # exit when onScreensaverDeactivated gets called
+        self.closed = True
         self.close()
 
 class ScreensaverAbortException(Exception):

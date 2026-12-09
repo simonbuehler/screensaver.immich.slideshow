@@ -69,7 +69,7 @@ class ImmichAPI:
         notify_header = ""
         notify_message = ""
         log_message = ""
-        timeout=(0.5, 1.0)
+        timeout=(1.0, 5.0)
         delays = [0.5, 1, 2]  # retry backoff
         for attempt, delay in enumerate(delays, start=1):
             # Allow Screensaver to abort mid‑retry
