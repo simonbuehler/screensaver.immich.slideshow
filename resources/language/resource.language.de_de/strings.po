@@ -1,0 +1,111 @@
+# Kodi Media Center language file
+# Addon id: screensaver.immich.slideshow
+
+msgid ""
+msgstr ""
+"Language: de_DE\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgctxt "#30400"
+msgid "Picture frame"
+msgstr "Bilderrahmen"
+
+msgctxt "#30401"
+msgid "Shows the slideshow by itself and lets the remote control it"
+msgstr "Startet die Diashow selbst und lässt sie mit der Fernbedienung steuern"
+
+msgctxt "#30410"
+msgid "Picture frame mode"
+msgstr "Bilderrahmen-Modus"
+
+msgctxt "#30411"
+msgid "Starts the slideshow by itself when the remote is not used. Left/Right: previous/next picture, OK or Play: pause, Down or Menu: delete, Back or Stop: end. Set the Kodi screensaver to "None" when this is on."
+msgstr "Startet die Diashow selbst, wenn die Fernbedienung ruht. Links/Rechts: Bild zurück/vor, OK oder Play: Pause, Runter oder Menü: Löschen, Zurück oder Stop: Ende. Den Kodi-Bildschirmschoner dafür auf "Keiner" stellen."
+
+msgctxt "#30420"
+msgid "Start after minutes without a key"
+msgstr "Start nach Minuten ohne Taste"
+
+msgctxt "#30421"
+msgid "Minutes without any key press before the picture frame starts"
+msgstr "Minuten ohne Tastendruck, bis der Bilderrahmen startet"
+
+msgctxt "#30430"
+msgid "Also over a paused video"
+msgstr "Auch über angehaltenem Video"
+
+msgctxt "#30431"
+msgid "Play, Stop and Skip then act on the video and end the picture frame"
+msgstr "Play, Stop und Skip wirken dann auf das Video und beenden den Bilderrahmen"
+
+msgctxt "#30440"
+msgid "Other keys end the picture frame"
+msgstr "Andere Tasten beenden den Bilderrahmen"
+
+msgctxt "#30441"
+msgid "Volume and mute never end it"
+msgstr "Lautstärke und Stumm beenden ihn nie"
+
+msgctxt "#30450"
+msgid "Pause ends by itself after minutes (0 = never)"
+msgstr "Pause endet von selbst nach Minuten (0 = nie)"
+
+msgctxt "#30451"
+msgid "A forgotten pause does not stop the show for good"
+msgstr "Eine vergessene Pause hält die Show nicht für immer an"
+
+msgctxt "#30460"
+msgid "Pictures kept for going back"
+msgstr "Bilder zum Zurückblättern"
+
+msgctxt "#30461"
+msgid "This many shown pictures stay on disk, so Left shows them again at once"
+msgstr "So viele gezeigte Bilder bleiben gespeichert, damit Links sie sofort wieder zeigt"
+
+msgctxt "#30470"
+msgid "Deleting is off: no code set in the settings"
+msgstr "Löschen ist aus: kein Code in den Einstellungen"
+
+msgctxt "#30471"
+msgid "Code for deleting"
+msgstr "Code zum Löschen"
+
+msgctxt "#30472"
+msgid "Wrong code"
+msgstr "Falscher Code"
+
+msgctxt "#30473"
+msgid "Delete picture"
+msgstr "Bild löschen"
+
+msgctxt "#30474"
+msgid "Move this picture to the Immich trash? It can be restored there for 30 days."
+msgstr "Dieses Bild in den Immich-Papierkorb verschieben? Dort ist es 30 Tage wiederherstellbar."
+
+msgctxt "#30475"
+msgid "Moved to the Immich trash"
+msgstr "In den Immich-Papierkorb verschoben"
+
+msgctxt "#30476"
+msgid "The API key may not delete (permission asset.delete missing)"
+msgstr "Der API-Schlüssel darf nicht löschen (Berechtigung asset.delete fehlt)"
+
+msgctxt "#30477"
+msgid "Deleting failed"
+msgstr "Löschen fehlgeschlagen"
+
+msgctxt "#30480"
+msgid "Storage for going back (MB)"
+msgstr "Speicher fürs Zurückblättern (MB)"
+
+msgctxt "#30481"
+msgid "Older pictures are dropped when this is reached. Everything is removed when the show ends."
+msgstr "Ältere Bilder fallen weg, wenn das erreicht ist. Beim Beenden wird alles gelöscht."
+
+msgctxt "#30490"
+msgid "Code for deleting pictures"
+msgstr "Code zum Löschen von Bildern"
+
+msgctxt "#30491"
+msgid "Numbers only. Asked once each time the picture frame runs. Empty: deleting is off. The API key needs the asset.delete permission in Immich."
+msgstr "Nur Ziffern. Wird pro Bilderrahmen-Sitzung einmal abgefragt. Leer: Löschen aus. Der API-Schlüssel braucht in Immich die Berechtigung asset.delete."

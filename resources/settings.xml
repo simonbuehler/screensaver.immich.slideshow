@@ -208,5 +208,99 @@
 				</setting>
 			</group>
 		</category>
+		<category id="4" label="30400" help="30401">
+			<group id="20">
+				<setting id="frame" label="30410" help="30411" type="boolean">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle" />
+				</setting>
+				<setting id="frameidle" label="30420" help="30421" type="integer">
+					<level>0</level>
+					<default>3</default>
+					<control format="string" type="spinner" />
+					<constraints>
+						<minimum>1</minimum>
+						<step>1</step>
+						<maximum>60</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+				<setting id="framepaused" label="30430" help="30431" type="boolean">
+					<level>0</level>
+					<default>true</default>
+					<control type="toggle" />
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+			</group>
+			<group id="21">
+				<setting id="frameotherkeys" label="30440" help="30441" type="boolean">
+					<level>0</level>
+					<default>true</default>
+					<control type="toggle" />
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+				<setting id="framepausemax" label="30450" help="30451" type="integer">
+					<level>0</level>
+					<default>15</default>
+					<control format="string" type="spinner" />
+					<constraints>
+						<minimum>0</minimum>
+						<step>5</step>
+						<maximum>240</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+				<setting id="framehistory" label="30460" help="30461" type="integer">
+					<level>0</level>
+					<default>50</default>
+					<control format="string" type="spinner" />
+					<constraints>
+						<minimum>5</minimum>
+						<step>5</step>
+						<maximum>200</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+				<setting id="framecachemb" label="30480" help="30481" type="integer">
+					<level>0</level>
+					<default>200</default>
+					<control format="string" type="spinner" />
+					<constraints>
+						<minimum>50</minimum>
+						<step>50</step>
+						<maximum>1000</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+			</group>
+			<group id="22">
+				<setting id="framedeletepin" label="30490" help="30491" type="string">
+					<level>0</level>
+					<default></default>
+					<control type="edit" format="number">
+						<hidden>true</hidden>
+					</control>
+					<constraints>
+						<allowempty>true</allowempty>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="frame" operator="is">true</dependency>
+					</dependencies>
+				</setting>
+			</group>
+		</category>
 	</section>
 </settings>

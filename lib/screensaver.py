@@ -84,6 +84,7 @@ from services import log, notify
 
 ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo('id')
+ADDON_NAME = ADDON.getAddonInfo('name')
 ADDON_USERDATA_FOLDER = Path(xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}"))
 IMMICH_TEMP_FILE_EXTENSION = '.immich-tmp'
 ALBUMS_FILE = ADDON_USERDATA_FOLDER / "selected_albums.json"
@@ -123,6 +124,18 @@ COUNTRIES = {
 }
 
 class Screensaver(xbmcgui.WindowXMLDialog):
+    # Set to True by service.py: started by the add-on itself, keys control the show
+    frame = False
+    closed = False
+    command = None
+    paused = False
+    paused_since = 0
+    pos = -1
+    pin_ok = False
+    setting_otherkeys = True
+    setting_pausemax = 15
+    setting_deletepin = ''
+
     def __init__(self, *args, **kwargs):
         pass
 
@@ -133,6 +146,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.Monitor = MyMonitor(action = self._exit)
             self._get_addon_settings()
             self._set_ui_controls()
+            if self.frame:
+                keymap_on(xbmcgui.getCurrentWindowDialogId())
             self._initialize_immich()
             self._validate_settings()
             self._init_days()
@@ -172,7 +187,11 @@ class Screensaver(xbmcgui.WindowXMLDialog):
              # Delete any temporary image files that have been retrieved
             self._delete_temporary_files(exiting=True)
             # Close everything
-            xbmc.executebuiltin("Dialog.Close(all)")
+            if self.frame:
+                keymap_off()
+                self._exit()
+            else:
+                xbmc.executebuiltin("Dialog.Close(all)")
 
     def _get_addon_settings(self):
         # Read addon settings
@@ -199,6 +218,11 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.setting_albums = ADDON.getSettingBool('albums')
         self.setting_albumname  = ADDON.getSettingBool('albumname')
         self.setting_usePreview = ADDON.getSettingBool('usePreview')
+        self.setting_history = max(2, ADDON.getSettingInt('framehistory'))
+        self.setting_cachemb = max(10, ADDON.getSettingInt('framecachemb'))
+        self.setting_pausemax = ADDON.getSettingInt('framepausemax') or 24 * 60
+        self.setting_otherkeys = ADDON.getSettingBool('frameotherkeys')
+        self.setting_deletepin = ADDON.getSetting('framedeletepin').strip()
         self.empty_date_count = 0
         self.offset_adjustment = 0
         
@@ -222,7 +246,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.setting_APIKey,
             self.setting_URL,
             ScreensaverAbortException,
-            lambda: self.Monitor.abortRequested()
+            lambda: self.closed or self.Monitor.abortRequested()
         )
 
     def _validate_settings(self):
@@ -382,66 +406,191 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.recent_days = (self.recent_days + [day])[-300:]
         return day
 
-    def _start_show(self):
-        # start with first image control
-        control_index = 0
-        # loop until onScreensaverDeactivated is called
-        while (not self.Monitor.abortRequested()):
+    def _new_images(self):
+        # Endless stream of downloaded pictures: (image, fastmode, first_in_group, last_in_group)
+        while not self._aborted():
             # Get a bunch of images from the same date
-            image_groupings = self._get_image_groupings()
-            for image_group in image_groupings:
+            for image_group in self._get_image_groupings():
                 # an image_group is all pictures taken within 2 seconds of each other
                 fastmode = True if (len(image_group) > 2 and self.setting_burst) else False
                 for image in image_group:
-                    # break if onScreensaverDeactivated is called
-                    if self.Monitor.abortRequested():
+                    if self._aborted():
                         raise ScreensaverAbortException
-
-                    # download the image
                     image['local_path'] = self._get_local_filename_for_image(image)
                     if not self.immichapi.download_file(image['id'], image['local_path'], image['originalMimeType'], self.setting_usePreview):
-                        #download failed, go to next image
+                        # download failed, go to next image
                         continue
-
-                    # logic to skip transitions when in fastmode
                     first_in_group = image is image_group[0]
-                    last_in_group  = image is image_group[-1]
-                    if not fastmode or (fastmode and (first_in_group or last_in_group)):
-                        # Add background image to gui
-                        background = self._make_background(image['local_path'])
-                        self.background_controls[control_index].setImage(background, False)
-                        # assign all of the requested and available info to the image
-                        info = self._get_image_info(image)
-                        image.update(info)
-                        # Add image info to slide
-                        self._set_info_fields(image, control_index)
-                    # Compute the motion before anything changes on screen
-                    timetowait, animation = self.get_animimation(image, fastmode, first_in_group, last_in_group, control_index)
+                    last_in_group = image is image_group[-1]
+                    # logic to skip transitions when in fastmode
+                    if not fastmode or first_in_group or last_in_group:
+                        self._prepare(image)
+                    yield image, fastmode, first_in_group, last_in_group
 
-                    # Show the slide with animations
-                    self.image_controls[control_index].setImage(image['local_path'], False)
-                    # Background, text and both pictures all react to these properties at the same moment
-                    self._set_prop('Background', str(control_index))
-                    self._set_prop('Info', str(control_index))
-                    self._set_prop('Picture', str(control_index))
-                    self.image_controls[control_index].setAnimations(animation)
-                    # About to show images, so turn off splash screen
-                    self._set_prop('Splash', 'hide')
+    def _prepare(self, image):
+        # Blurred background and the texts of a picture
+        image['background'] = self._make_background(image['local_path'])
+        image.update(self._get_image_info(image))
 
-                    # display the image for the specified amount of time
-                    self._wait(timetowait / 1000)
+    def _start_show(self):
+        # start with first image control
+        control_index = 0
+        # Pictures already shown, so Left can go back; self.pos is the one on screen
+        self.history = []
+        self.pos = -1
+        stream = self._new_images()
+        while not self._aborted():
+            if self.pos + 1 < len(self.history):
+                # Going forward again through pictures that were already shown
+                self.pos += 1
+                image, fastmode, first_in_group, last_in_group = self.history[self.pos]
+            else:
+                entry = next(stream)
+                self.history.append(entry)
+                self._trim_history()
+                self.pos = len(self.history) - 1
+                image, fastmode, first_in_group, last_in_group = entry
+            if image.get('shown'):
+                # Shown again: like a normal picture, without the burst speed
+                fastmode = False
+                if 'background' not in image:
+                    self._prepare(image)
+            image['shown'] = True
+            if 'background' in image:
+                # Add background image and texts to the gui
+                self.background_controls[control_index].setImage(image['background'], False)
+                self._set_info_fields(image, control_index)
+            # Compute the motion before anything changes on screen
+            timetowait, animation = self.get_animimation(image, fastmode, first_in_group, last_in_group, control_index)
 
-                    self._delete_temporary_files()
-                    # swap to next image control
-                    control_index = 0 if control_index == 1 else 1
+            # Show the slide with animations
+            self.image_controls[control_index].setImage(image['local_path'], False)
+            # Background, text and both pictures all react to these properties at the same moment
+            self._set_prop('Background', str(control_index))
+            self._set_prop('Info', str(control_index))
+            self._set_prop('Picture', str(control_index))
+            self.image_controls[control_index].setAnimations(animation)
+            # About to show images, so turn off splash screen
+            self._set_prop('Splash', 'hide')
+
+            # display the image for the specified amount of time, or until Left or Right
+            if self._wait(timetowait / 1000) == 'prev':
+                self.pos -= 2
+            self._delete_temporary_files()
+            # swap to next image control
+            control_index = 0 if control_index == 1 else 1
+
+    def _trim_history(self):
+        # At most this many pictures and megabytes stay on disk for going back
+        def size(image):
+            total = 0
+            for path in (image['local_path'], image.get('background')):
+                try:
+                    total += os.path.getsize(path) if path else 0
+                except OSError:
+                    pass
+            return total
+        sizes = [size(image) for image, *_ in self.history]
+        while len(self.history) > 2 and (len(self.history) > self.setting_history
+                                         or sum(sizes) > self.setting_cachemb * 1024 * 1024):
+            del self.history[0]
+            del sizes[0]
+
+    def _aborted(self):
+        return self.closed or self.Monitor.abortRequested()
 
     def _wait(self, seconds):
         # Short steps: a key press closes the window but does not end waitForAbort, and Kodi
-        # cannot start the screensaver again while this script is still running
-        end = time.monotonic() + seconds
-        while (left := end - time.monotonic()) > 0:
-            if self.Monitor.waitForAbort(min(left, 0.25)) or self.closed:
+        # cannot start the screensaver again while this script is still running.
+        # Returns 'next' or 'prev' when a key asks for another picture, None when the time is over.
+        left = seconds
+        last = time.monotonic()
+        while True:
+            if self.Monitor.waitForAbort(0.1) or self.closed:
                 raise ScreensaverAbortException
+            if self.frame and xbmc.getCondVisibility('Player.HasVideo + !Player.Paused'):
+                # A video was started or continued
+                self._exit()
+                raise ScreensaverAbortException
+            now = time.monotonic()
+            passed, last = now - last, now
+            command, self.command = self.command, None
+            if command == 'delete':
+                command = self._delete_current()
+            if command in ('next', 'prev'):
+                return command
+            if self.paused:
+                if now - self.paused_since > self.setting_pausemax * 60:
+                    self._set_paused(False)
+                continue
+            left -= passed
+            if left <= 0:
+                return None
+
+    # Picture frame: keys
+    def onAction(self, action):
+        if not self.frame:
+            # As screensaver Kodi itself ends the show on the first key
+            return
+        aid = action.getId()
+        if aid in KEYS_IGNORED:
+            return
+        if aid in KEYS_PLAYER and xbmc.getCondVisibility('Player.HasVideo'):
+            # Kodi also hands this key to the paused video behind: give way to it
+            self._exit()
+        elif aid in KEYS_NEXT:
+            self.command = 'next'
+        elif aid in KEYS_PREV:
+            if self.pos > 0:
+                self.command = 'prev'
+        elif aid in KEYS_PAUSE:
+            self._set_paused(not self.paused)
+        elif aid in KEYS_DELETE:
+            self.command = 'delete'
+        elif aid in KEYS_CLOSE or self.setting_otherkeys:
+            self._exit()
+        # Every key starts the time until the pause ends itself again
+        self.paused_since = time.monotonic()
+
+    def _set_paused(self, paused):
+        self.paused = paused
+        self.paused_since = time.monotonic()
+        if paused:
+            self._set_prop('Paused', 'show')
+        else:
+            self._clear_prop('Paused')
+
+    def _delete_current(self):
+        # Moves the picture on screen to the immich trash; the code is asked once per show
+        if self.pos < 0:
+            return None
+        image = self.history[self.pos][0]
+        dialog = xbmcgui.Dialog()
+        if not self.setting_deletepin:
+            dialog.notification(ADDON_NAME, ADDON.getLocalizedString(30470), xbmcgui.NOTIFICATION_WARNING, 4000)
+            return None
+        if not self.pin_ok:
+            code = dialog.numeric(0, ADDON.getLocalizedString(30471), bHiddenInput=True)
+            if not code:
+                return None
+            if code != self.setting_deletepin:
+                dialog.notification(ADDON_NAME, ADDON.getLocalizedString(30472), xbmcgui.NOTIFICATION_WARNING, 3000)
+                return None
+            self.pin_ok = True
+        if not dialog.yesno(ADDON.getLocalizedString(30473), ADDON.getLocalizedString(30474)):
+            return None
+        status = self.immichapi.trash_asset(image['id'])
+        if status in (200, 204):
+            log(f"Moved to trash: {image['id']} {image['originalFileName']}", level=xbmc.LOGINFO)
+            dialog.notification(ADDON_NAME, ADDON.getLocalizedString(30475), xbmcgui.NOTIFICATION_INFO, 2000)
+            # Gone from the history too; the next picture follows at once
+            del self.history[self.pos]
+            self.pos -= 1
+            return 'next'
+        log(f"Move to trash failed: {status}", level=xbmc.LOGERROR)
+        message = ADDON.getLocalizedString(30476) if status == 403 else f"{ADDON.getLocalizedString(30477)} ({status})"
+        dialog.notification(ADDON_NAME, message, xbmcgui.NOTIFICATION_ERROR, 5000)
+        return None
 
     def _get_image_groupings(self, update=False):    
         all_images_for_date = self._fetch_images_for_date()
@@ -780,9 +929,15 @@ class Screensaver(xbmcgui.WindowXMLDialog):
 
     # Utility functions
     def _delete_temporary_files(self, exiting=False):
+        # Keeps the files of the pictures that Left can still go back to
+        keep = set()
+        if not exiting:
+            for image, *_ in getattr(self, 'history', []):
+                keep.add(image['local_path'])
+                keep.add(image.get('background'))
         try:
             for file in ADDON_USERDATA_FOLDER.glob(f"*{IMMICH_TEMP_FILE_EXTENSION}"):
-                if exiting or (file.stat().st_mtime < (time.time() - (self.setting_time * 30))):
+                if str(file) not in keep:
                     file.unlink(missing_ok=True)
         except:
             pass
@@ -794,9 +949,48 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.winid.clearProperty('Screensaver.%s' % name)
 
     def _exit(self):
-        # exit when onScreensaverDeactivated gets called
-        self.closed = True
-        self.close()
+        # exit when onScreensaverDeactivated gets called, or on a key in the picture frame
+        if not self.closed:
+            self.closed = True
+            self.close()
+
+# Picture frame keys (Kodi action ids)
+KEYS_IGNORED = {0, 88, 89, 90, 91, 93, 94, 107, 203, 999}   # volume, mute, mouse move, reload keymaps, noop
+KEYS_NEXT = {2, 14, 77}                  # Right, SkipNext, FastForward
+KEYS_PREV = {1, 15, 78}                  # Left, SkipPrevious, Rewind
+KEYS_PAUSE = {7, 12, 79, 229}            # OK, Pause, Play, PlayPause
+KEYS_DELETE = {4, 80, 117}               # Down, Delete, ContextMenu (menu key)
+KEYS_CLOSE = {10, 13, 92}                # PreviousMenu, Stop, Back
+# Kodi also gives these to the player, even while this window is open
+KEYS_PLAYER = {12, 13, 14, 15, 77, 78, 79, 229}
+
+# Keys that Kodi would also give to the player (a paused video or music behind the frame).
+# While the frame is open, a keymap for its own window id turns them into keys the player ignores.
+KEYMAP_FILE = Path(xbmcvfs.translatePath('special://profile/keymaps/zz-immich-bilderrahmen.xml'))
+KEYMAP_KEYS = {
+    'remote': {'play': 'Select', 'pause': 'Select', 'stop': 'Back', 'skipplus': 'Right',
+               'skipminus': 'Left', 'forward': 'Right', 'reverse': 'Left'},
+    'keyboard': {'play_pause': 'Select', 'stop': 'Back',
+                 'next_track': 'Right', 'prev_track': 'Left', 'space': 'Select'},
+}
+
+def keymap_on(window_id):
+    if not 13000 <= window_id < 13100:
+        log(f"Picture frame keymap skipped, unexpected window id {window_id}")
+        return
+    sections = ''.join(f'<{dev}>' + ''.join(f'<{k}>{a}</{k}>' for k, a in keys.items()) + f'</{dev}>'
+                       for dev, keys in KEYMAP_KEYS.items())
+    try:
+        KEYMAP_FILE.parent.mkdir(parents=True, exist_ok=True)
+        KEYMAP_FILE.write_text(f'<keymap><window{window_id}>{sections}</window{window_id}></keymap>\n', encoding='utf-8')
+        xbmc.executebuiltin('Action(reloadkeymaps)')
+    except Exception as e:
+        log(f"Picture frame keymap failed: {e}")
+
+def keymap_off():
+    if KEYMAP_FILE.exists():
+        KEYMAP_FILE.unlink(missing_ok=True)
+        xbmc.executebuiltin('Action(reloadkeymaps)')
 
 class ScreensaverAbortException(Exception):
     # Used to end the screensaver when a key is pressed

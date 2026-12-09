@@ -440,6 +440,26 @@
 				</control>
 			</control>
 		</control>
+		<control type="group">
+			<description>Pause indicator of the picture frame</description>
+			<visible>String.IsEqual(Window.Property(Screensaver.Paused),show)</visible>
+			<animation effect="fade" start="0" end="100" time="300">Visible</animation>
+			<animation effect="fade" start="100" end="0" time="300">Hidden</animation>
+			<top>30</top>
+			<right>30</right>
+			<width>190</width>
+			<height>64</height>
+			<control type="image">
+				<texture colordiffuse="99000000">screensaver-highlight.png</texture>
+			</control>
+			<control type="label">
+				<align>center</align>
+				<aligny>center</aligny>
+				<font>font13</font>
+				<textcolor>FFFFFFFF</textcolor>
+				<label>[B]❚❚  Pause[/B]</label>
+			</control>
+		</control>
 		<control type="image">
 			<description>dimming overlay</description>
 			<top>0</top>

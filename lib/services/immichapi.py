@@ -145,6 +145,16 @@ class ImmichAPI:
             # Kodi is killing the screensaver — convert to clean abort
             raise self.abort_exception()
 
+    def trash_asset(self, assetUUID):
+        # Moves one picture to the immich trash (it can be restored there for 30 days).
+        # Needs the asset.delete permission of the API key. Returns the HTTP status, 0 on network errors.
+        try:
+            resp = self.api_session.request("DELETE", self.url + "/api/assets",
+                                            json={"ids": [assetUUID], "force": False}, timeout=(2.0, 10.0))
+            return resp.status_code
+        except Exception:
+            return 0
+
     def close(self):
         try:
             self.api_session.close()

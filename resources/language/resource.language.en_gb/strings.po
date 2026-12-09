@@ -263,3 +263,107 @@ msgstr ""
 msgctxt "#30940"
 msgid "Exception type not handled"
 msgstr ""
+
+msgctxt "#30400"
+msgid "Picture frame"
+msgstr ""
+
+msgctxt "#30401"
+msgid "Shows the slideshow by itself and lets the remote control it"
+msgstr ""
+
+msgctxt "#30410"
+msgid "Picture frame mode"
+msgstr ""
+
+msgctxt "#30411"
+msgid "Starts the slideshow by itself when the remote is not used. Left/Right: previous/next picture, OK or Play: pause, Down or Menu: delete, Back or Stop: end. Set the Kodi screensaver to "None" when this is on."
+msgstr ""
+
+msgctxt "#30420"
+msgid "Start after minutes without a key"
+msgstr ""
+
+msgctxt "#30421"
+msgid "Minutes without any key press before the picture frame starts"
+msgstr ""
+
+msgctxt "#30430"
+msgid "Also over a paused video"
+msgstr ""
+
+msgctxt "#30431"
+msgid "Play, Stop and Skip then act on the video and end the picture frame"
+msgstr ""
+
+msgctxt "#30440"
+msgid "Other keys end the picture frame"
+msgstr ""
+
+msgctxt "#30441"
+msgid "Volume and mute never end it"
+msgstr ""
+
+msgctxt "#30450"
+msgid "Pause ends by itself after minutes (0 = never)"
+msgstr ""
+
+msgctxt "#30451"
+msgid "A forgotten pause does not stop the show for good"
+msgstr ""
+
+msgctxt "#30460"
+msgid "Pictures kept for going back"
+msgstr ""
+
+msgctxt "#30461"
+msgid "This many shown pictures stay on disk, so Left shows them again at once"
+msgstr ""
+
+msgctxt "#30470"
+msgid "Deleting is off: no code set in the settings"
+msgstr ""
+
+msgctxt "#30471"
+msgid "Code for deleting"
+msgstr ""
+
+msgctxt "#30472"
+msgid "Wrong code"
+msgstr ""
+
+msgctxt "#30473"
+msgid "Delete picture"
+msgstr ""
+
+msgctxt "#30474"
+msgid "Move this picture to the Immich trash? It can be restored there for 30 days."
+msgstr ""
+
+msgctxt "#30475"
+msgid "Moved to the Immich trash"
+msgstr ""
+
+msgctxt "#30476"
+msgid "The API key may not delete (permission asset.delete missing)"
+msgstr ""
+
+msgctxt "#30477"
+msgid "Deleting failed"
+msgstr ""
+
+msgctxt "#30480"
+msgid "Storage for going back (MB)"
+msgstr ""
+
+msgctxt "#30481"
+msgid "Older pictures are dropped when this is reached. Everything is removed when the show ends."
+msgstr ""
+
+msgctxt "#30490"
+msgid "Code for deleting pictures"
+msgstr ""
+
+msgctxt "#30491"
+msgid "Numbers only. Asked once each time the picture frame runs. Empty: deleting is off. The API key needs the asset.delete permission in Immich."
+msgstr ""
