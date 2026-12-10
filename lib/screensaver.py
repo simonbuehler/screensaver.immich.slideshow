@@ -222,7 +222,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         except Exception as e:
             # Notify for other problems that cause the screensavee to fail
             log(f"Exception type not handled: {str(e)}")
-            notify(ADDON.getLocalizedString(EXCEPTION_TYPE_NOT_HANDLED),{str(e)})
+            notify(ADDON.getLocalizedString(EXCEPTION_TYPE_NOT_HANDLED), str(e))
         finally:
             # Close the Database on exit
             if (self.setting_dbdates):
@@ -583,6 +583,12 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 self._trim_history()
                 self.pos = len(self.history) - 1
                 image, fastmode, first_in_group, last_in_group = entry
+            if not os.path.exists(image['local_path']):
+                # A lost file must not end the show
+                log(f"Picture file is gone, skipped: {image['id']}")
+                del self.history[self.pos]
+                self.pos -= 1
+                continue
             if image.get('shown'):
                 # Shown again: like a normal picture, without the burst speed
                 fastmode = False
@@ -1093,6 +1099,10 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             for image, *_ in getattr(self, 'history', []):
                 keep.add(image['local_path'])
                 keep.add(image.get('background'))
+            # The next picture may wait for minutes during a pause or while going back
+            if isinstance(self.prefetch_result, tuple):
+                keep.add(self.prefetch_result[0]['local_path'])
+                keep.add(self.prefetch_result[0].get('background'))
         try:
             for file in TEMP_FOLDER.glob(f"*{IMMICH_TEMP_FILE_EXTENSION}"):
                 # Young files belong to the picture that is being prepared in the background
