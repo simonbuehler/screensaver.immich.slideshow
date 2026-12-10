@@ -1,83 +1,132 @@
-# screensaver.immich.slideshow
+# Immich Slideshow for Kodi
 
-## Kodi Screensaver that displays a slideshow of pictures from immich.
+**English** · [Deutsch](README.de.md)
 
-This Program uses the immich api to retrieve images from immich.
-Pictures are selected from immich that were all taken on the same date.
-A group of pictures from that date are displayed.
-Another date is chosen, and another group of pictures are displayed, etc.
-It is kind of like 'memories', except that it chooses random dates, not
-dates from previous years that are the same date as today.
+A Kodi add-on that shows your [Immich](https://immich.app) pictures, one day at a time.
+It runs as a normal screensaver, or as a **picture frame** that starts by itself and
+listens to the remote: next, back, pause, and delete to the Immich trash.
 
-### Additional features:
+Based on [smfontes/screensaver.immich.slideshow](https://github.com/smfontes/screensaver.immich.slideshow).
 
-1. You can choose to have some information from each picture displayed on each slide.
-    * The image date and time
-    * Image tags if they occur in the image file:
-        - Headline
-        - Caption
-        - Sublocation
-        - City
-        - State/Province
-        - Country
+## Features
 
-        Many of my pictures contain a caption along with a headline. I also add a sublocation to the location information. These two pieces of information are read directly from the image file. Also, if the file has different info than that returned by immich, the file information overrides the information from immich. (Sometimes, the location information that I have added to the file is more accurate than that used by immich)
-2. You can choose to have the current time displayed on each slide.
-3. You can choose to have information about currently playing music displayed on each slide.
-4. Slides can be displayed dimmed.
-5. If pictures are taken in "burst mode" with a camera, then you may have dozens of pictures, with multiple occuring in the same second, that look almost identical. This makes for a very boring slideshow if each slide is shown for a few seconds. When there are many pictures taken very close together in time, you can select to have the slideshow speed up for those slides, so that there is much less time  between "burst mode" images. If you choose not to use this feature, then, if there are many slides taken within the same second, only the first and last slides of the group will be shown.
-6. For panoramic slides, there is the option to pan across the slide from end to end, rather than showing the entire slide.
-7. There is the option to turn on "Ken Burns" mode for slides
-8. There is the option to only display images that are marked as a favorite in immich (by the user that the API key belongs to). If no images are marked as favorites, the option is ignored.
-9. There is the option to only show slides from selected albums.
-10. There is the option to use preview for image types that are not compatible with Kodi. This uses Immich's previews (jpegs) to display the images.
-11. There is the option to randomly choose from a list of unique picture dates, rather than choosing a random picture to get a date for the image group. This allows each date to be chosen with the same probability, rather than dates with more pictures being chosen more frequently. Requires you to set up direct access to the immich database.
+### Which pictures
+- **Days, not single pictures**: a random day is chosen and a group of its pictures is
+  shown in time order, so you see a whole event, not 1 random photo.
+- **Fair choice of days**: every day has the same chance within its year, and years with
+  very many pictures are damped, so a busy phone year does not take over.
+- **Years ago today first**: pictures from today's date in earlier years come up first and
+  then now and then, each day at most every 3 hours, with a "3 years ago today" label.
+- **Fewer repeats**: shown days and pictures are remembered across starts (last 500 days,
+  last 10,000 pictures). A day whose pictures were all shown is skipped.
+- **Spread over the day**: pictures of a day are picked spread over its hours, and
+  pictures taken within a minute of each other are thinned out.
+- **Filters**: only favorites, only selected albums, tiny pictures and film strip scans left out.
+- **Scanned slides**: an optional year before which dates are taken as estimates (see below).
 
-## Picture frame mode (added in this fork)
+### Picture frame
+- Starts by itself after 1 to 60 minutes without a key press, also over a paused video.
+- Remote control while it runs: next, previous, pause, delete, end (see the table below).
+- **Delete with a code**: moves the picture to the Immich trash, where it can be restored
+  for 30 days. The code is asked once per run.
+- Keys are caught by a keymap of its own, so Play, Stop and Skip never reach a paused
+  video in the background.
+- A pause ends by itself after a set time, so a forgotten pause does not stop the frame.
 
-A Kodi screensaver cannot be controlled: the first key press only wakes Kodi up.
-The picture frame mode runs the same slideshow as a normal window that a small
-background service opens when the remote has not been used for a while. The remote
-then controls the show:
+### Display
+- Date and time taken, in the language and format of Kodi's regional settings.
+- Headline, caption, place, city and country from Immich and the picture file.
+- Names of the people Immich recognised in the picture.
+- Clock, music info while audio plays, dim level, album name.
+- Blurred background instead of black bars, smooth crossfades.
+- Ken Burns effect, panning across panoramas, faster burst pictures.
+
+### Quality and speed
+- Originals are scaled to the real screen size (also 4K) with high quality (Lanczos,
+  JPEG quality 95) in the background, before they fade in. No flicker and no half-loaded
+  pictures, even with large originals.
+- Downloads are kept in RAM (`/dev/shm`) when possible. Only settings and the lists of
+  shown days and pictures are written to disk.
+
+### Languages
+- English and German, chosen by Kodi's language setting.
+
+## Install
+
+1. Download this repository as a zip (Code → Download ZIP).
+2. In Kodi: Settings → Add-ons → Install from zip file. Allow unknown sources if asked.
+   Kodi installs the needed modules (`iptcinfo3`, `dateutil`, `requests`) from its repository.
+3. The add-on uses Pillow for scaling. LibreELEC ships it; on a desktop Linux install
+   `python3-pil`.
+
+## Setup
+
+1. In Immich, open the user settings → API Keys and create a key with these permissions:
+   `asset.read`, `asset.view`, `asset.download`, `album.read`. Add `asset.delete` if you
+   want to delete from the picture frame.
+2. In the add-on settings, enter the Immich URL (with `http://` or `https://`) and the key.
+3. Choose one way to run it:
+   - **Screensaver**: Settings → Interface → Screensaver → Immich Slideshow.
+   - **Picture frame**: turn on "Picture frame mode" in the add-on settings and set the
+     Kodi screensaver to "None".
+
+## Remote keys in the picture frame
 
 | Key | Action |
 | --- | --- |
-| Right / Skip forward | next picture |
-| Left / Skip back | previous picture (kept pictures show again at once) |
-| OK / Play / Pause / Space | pause and resume, "❚❚ Pause" shows top right |
-| Down / Menu / Delete | move the picture to the Immich trash (asks for a code) |
-| Back / Stop / Exit | end the picture frame |
-| Volume / Mute | work as usual and never end the show |
+| Right, Skip forward | next picture |
+| Left, Skip back | previous picture, shown again at once |
+| OK, Play/Pause, Space | pause and resume ("❚❚ Pause" top right) |
+| Down, Menu, Delete | move the picture to the Immich trash (asks for the code) |
+| Back, Stop, Esc | end the picture frame |
+| Volume, Mute | work as usual, the frame keeps running |
+| any other key | ends the frame (can be turned off) |
 
-While the picture frame is open, a keymap for its window is loaded, so Play, Stop
-and Skip do not reach a paused video in the background. It is removed again when
-the show ends.
+A running video always ends the picture frame. If it ends without a key press, for
+example after an Immich error, it waits for the next key press or 30 minutes before it
+starts again.
 
-Settings in the new "Picture frame" category:
+## Settings
 
-* **Picture frame mode** on or off. Set the Kodi screensaver to "None" when this is on.
-* **Start after minutes without a key** (1 to 60).
-* **Also over a paused video**: a running video always ends the show.
-* **Other keys end the picture frame**.
-* **Pause ends by itself after minutes** (0 = never), so a forgotten pause does not stop the show for good.
-* **Pictures kept for going back** and **Storage for going back (MB)** limit how much is kept.
-* **Code for deleting pictures**: numbers only, asked once each time the picture frame runs.
-  Empty means deleting is off. The API key needs the `asset.delete` permission in Immich.
-  Deleted pictures go to the Immich trash and can be restored there for 30 days.
+| Category | Setting | Default |
+| --- | --- | --- |
+| Basic | Immich URL, API key | |
+| | Seconds per picture | 10 |
+| | Most pictures from one day (0 = all) | 10 |
+| | Dim level | 0 % |
+| Display | Date and time, picture texts and place, music info, clock | off |
+| | Faster burst pictures, panorama panning, Ken Burns | off |
+| | Only favorites, only albums, album name | off |
+| | Use Immich previews instead of originals | off |
+| | Dates before this year are estimates (0 = off) | 0 |
+| Advanced | Read dates directly from the Immich database | off |
+| Picture frame | Picture frame mode | off |
+| | Start after minutes without a key | 3 |
+| | Also over a paused video | on |
+| | Other keys end the picture frame | on |
+| | Pause ends by itself after minutes (0 = never) | 15 |
+| | Pictures kept for going back | 50 |
+| | Storage for going back (MB) | 200 |
+| | Code for deleting pictures (empty = off) | |
 
-If the show ends without a key press (for example after an Immich error), the service waits
-for the next key press or 30 minutes before it opens the picture frame again.
+### Scanned slides and estimated dates
 
-## Other changes in this fork
+Old slides and prints often get a guessed date when they are scanned. Set "Dates before
+this year are estimates" to the year your exact dates start, for example 2000. Pictures
+before that year then:
+- do not come up as "years ago today",
+- show only month and year when the day is the 15th (a common guess for "some time that month"),
+- are not thinned out by their time, since a guessed time says nothing about similar pictures.
 
-* **Memories first**: pictures taken on today's day and month in earlier years (from 2000 on)
-  are shown with priority, each such day at most every 3 hours. Older scanned slides do not
-  count as memories.
-* **Fewer repeats**: shown days and pictures are remembered across starts in `shown.json`
-  (the last 500 days and 10000 pictures). A day whose pictures were all shown is skipped.
-* **No flicker**: the next picture is downloaded in the background, scaled to the real screen
-  size with high quality (Lanczos, JPEG quality 95) and loaded before it fades in. Originals
-  can be used without long loading times, also on 4K screens.
-* **Downloads in RAM**: pictures are kept in `/dev/shm` when it is writable, otherwise in the
-  add-on data folder. Only settings and the lists of shown days and pictures are written to disk.
-* **German texts** for all settings.
+## Files
+
+| What | Where |
+| --- | --- |
+| Settings, selected albums | `userdata/addon_data/screensaver.immich.slideshow/` |
+| List of days (rebuilt weekly) | same folder, `days.json` |
+| Shown days and pictures | same folder, `shown.json` |
+| Downloaded pictures | `/dev/shm/screensaver.immich.slideshow/`, else the add-on data folder; removed when the show ends |
+
+## License
+
+GPL-2.0-only, like the original add-on.
