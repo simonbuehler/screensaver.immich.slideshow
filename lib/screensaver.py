@@ -161,7 +161,12 @@ def format_date(fmt, t):
         'H': f'{t.tm_hour:02d}', 'I': f'{(t.tm_hour % 12) or 12:02d}', 'M': f'{t.tm_min:02d}',
         'S': f'{t.tm_sec:02d}', 'p': 'AM' if t.tm_hour < 12 else 'PM', '%': '%',
     }
-    return re.sub(r'%(.)', lambda m: values.get(m.group(1), m.group(0)), fmt)
+
+    def value(m):
+        text = values.get(m.group(2), m.group(0))
+        # Kodi writes %-d (%#d on Windows) for numbers without a leading zero
+        return re.sub(r'^0(?=\d)', '', text) if m.group(1) else text
+    return re.sub(r'%([-#]?)(.)', value, fmt)
 
 
 class Screensaver(xbmcgui.WindowXMLDialog):
