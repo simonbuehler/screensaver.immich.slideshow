@@ -108,14 +108,13 @@ PICTURE_FORMATS = ('bmp', 'jpeg', 'jpg', 'gif', 'png', 'tiff', 'mng', 'ico', 'pc
 MAX_CONSECUTIVE_EMPTY_DATES = 25
 EXCEPTION_TYPE_NOT_HANDLED = 30940
 
-# Local changes (2026-12-08): German date and country names, blurred background,
+# Local changes (2026-12-08): date and country names in Kodi's language, blurred background,
 # gentle random motion, old picture fades out exactly when the new one fades in.
-# Also: every day has the same chance within its year and big years are damped, "Heute vor X Jahren",
+# Also: every day has the same chance within its year and big years are damped, "years ago today",
 # names of recognised people, tiny pictures and film strip scans are skipped.
 DAYS_FILE = ADDON_USERDATA_FOLDER / "days.json"
 DAYS_MAX_AGE = 7 * 86400    # rebuild the list of days once a week
-MEMORY_SHARE = 0.2          # share of the groups that are "Heute vor X Jahren"
-FIRST_EXACT_YEAR = 2000     # older pictures (slides) mostly have an estimated day
+MEMORY_SHARE = 0.2          # share of the groups that are "years ago today"
 MIN_SHORT_SIDE = 450
 MAX_RATIO = 5
 MAX_NAMES = 6
@@ -124,17 +123,22 @@ MIN_GAP = 45                # seconds between two shown pictures of a day, if th
 SHOWN_FILE = ADDON_USERDATA_FOLDER / "shown.json"
 SHOWN_DAYS = 500            # these days are avoided when another one is free
 SHOWN_IMAGES = 10000        # these pictures are avoided while a day still has others
-MEMORY_GAP = 3 * 3600       # a "Heute vor X Jahren" day comes back after this many seconds at the earliest
-SHOWN_SAVE_EVERY = 600      # seconds; the file lives on the USB stick
+MEMORY_GAP = 3 * 3600       # a "years ago today" day comes back after this many seconds at the earliest
+SHOWN_SAVE_EVERY = 600      # seconds; limits writes to the disk
 MAX_EXHAUSTED_DAYS = 10     # days in a row with only known pictures, then known ones are fine again
 # Descriptions written by the camera, not by a person
 CAMERA_TEXT = re.compile(r'(?i)^(olympus digital camera|dcim\\.*|creator: gd-jpeg.*|intel\(r\) jpeg.*|[\W_]*)$')
 FADE_MS = 1500          # same value as the fades in the skin xml
 PRELOAD_S = 0.4         # time for Kodi to load a picture into the hidden control before it fades in
-WEEKDAYS = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
-MONTHS = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
-          'Oktober', 'November', 'Dezember')
-COUNTRIES = {
+# Strings of Kodi itself: weekdays Monday..Sunday, months January..December, and their short forms
+KODI_WEEKDAYS, KODI_MONTHS = 11, 21
+KODI_WEEKDAYS_SHORT, KODI_MONTHS_SHORT = 41, 51
+ONE_YEAR_AGO = 30500
+YEARS_AGO = 30501
+TIME_LABEL = 30502
+MORE_NAMES = 30503
+# Immich gives English country names; these are used when Kodi runs in German
+COUNTRIES_DE = {
     'Germany': 'Deutschland', 'France': 'Frankreich', 'Mexico': 'Mexiko', 'Austria': 'Österreich',
     'Italy': 'Italien', 'Switzerland': 'Schweiz', 'Spain': 'Spanien', 'The Netherlands': 'Niederlande',
     'Netherlands': 'Niederlande', 'Poland': 'Polen', 'Croatia': 'Kroatien', 'Sweden': 'Schweden',
@@ -144,6 +148,21 @@ COUNTRIES = {
     'Iceland': 'Island', 'Finland': 'Finnland', 'Morocco': 'Marokko', 'Egypt': 'Ägypten',
     'United States of America': 'USA', 'United States': 'USA',
 }
+
+def format_date(fmt, t):
+    # strftime would use the C locale; take the names from Kodi so they follow its language
+    values = {
+        'A': xbmc.getLocalizedString(KODI_WEEKDAYS + t.tm_wday),
+        'a': xbmc.getLocalizedString(KODI_WEEKDAYS_SHORT + t.tm_wday),
+        'B': xbmc.getLocalizedString(KODI_MONTHS + t.tm_mon - 1),
+        'b': xbmc.getLocalizedString(KODI_MONTHS_SHORT + t.tm_mon - 1),
+        'd': str(t.tm_mday), 'e': str(t.tm_mday), 'm': f'{t.tm_mon:02d}',
+        'Y': str(t.tm_year), 'y': f'{t.tm_year % 100:02d}',
+        'H': f'{t.tm_hour:02d}', 'I': f'{(t.tm_hour % 12) or 12:02d}', 'M': f'{t.tm_min:02d}',
+        'S': f'{t.tm_sec:02d}', 'p': 'AM' if t.tm_hour < 12 else 'PM', '%': '%',
+    }
+    return re.sub(r'%(.)', lambda m: values.get(m.group(1), m.group(0)), fmt)
+
 
 class Screensaver(xbmcgui.WindowXMLDialog):
     # Set to True by service.py: started by the add-on itself, keys control the show
@@ -250,6 +269,12 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.setting_pausemax = ADDON.getSettingInt('framepausemax') or 24 * 60
         self.setting_otherkeys = ADDON.getSettingBool('frameotherkeys')
         self.setting_deletepin = ADDON.getSetting('framedeletepin').strip()
+        # Pictures before this year are scanned slides with an estimated date; 0 means all dates are exact
+        self.setting_exactyear = ADDON.getSettingInt('exactyear')
+        # Date and time as set in Kodi's regional settings, time without seconds
+        self.date_format = xbmc.getRegion('datelong') or '%A, %d %B %Y'
+        self.time_format = re.sub(r'[:.]%S', '', xbmc.getRegion('time') or '%H:%M')
+        self.countries = COUNTRIES_DE if xbmc.getLanguage(xbmc.ISO_639_1) == 'de' else {}
         self.empty_date_count = 0
         self.offset_adjustment = 0
         
@@ -417,7 +442,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         if self.memories_for != today.date():
             self.memories_for = today.date()
             self.memories = [day for year, days in self.days.items() for day in days
-                             if FIRST_EXACT_YEAR <= int(year) < today.year and day[5:] == today.strftime('%m-%d')]
+                             if self.setting_exactyear <= int(year) < today.year and day[5:] == today.strftime('%m-%d')]
             # Start with a memory when one is due
             memory_now = True
         else:
@@ -756,7 +781,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         images = sorted(images, key=lambda x: (x['localDateTime'], x['originalFileName']))
         times = [datetime.fromisoformat(image['localDateTime'][:19]).timestamp() for image in images]
         order = random.sample(range(len(images)), len(images))
-        if int(images[0]['localDateTime'][:4]) < FIRST_EXACT_YEAR:
+        if int(images[0]['localDateTime'][:4]) < self.setting_exactyear:
             # The time of old slides is estimated and says nothing about similarity
             return [images[i] for i in sorted(order[:limit])]
         chosen = []
@@ -796,8 +821,8 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         now = datetime.now()
         years = now.year - day.year
         memory = None
-        if years > 0 and day.year >= FIRST_EXACT_YEAR and (day.month, day.day) == (now.month, now.day):
-            memory = 'Heute vor einem Jahr' if years == 1 else f'Heute vor {years} Jahren'
+        if years > 0 and day.year >= self.setting_exactyear and (day.month, day.day) == (now.month, now.day):
+            memory = ADDON.getLocalizedString(ONE_YEAR_AGO) if years == 1 else ADDON.getLocalizedString(YEARS_AGO).format(years)
         all_images_for_date = []
         for page in self.immichapi.search_metadata(args):
             for item in page:
@@ -839,7 +864,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
                 names.append(name)
         more = len(names) - MAX_NAMES
         if more > 0:
-            names = names[:MAX_NAMES] + [f'+ {more} weitere']
+            names = names[:MAX_NAMES] + [ADDON.getLocalizedString(MORE_NAMES).format(more)]
         return ', '.join(names)
 
     def _get_random_date(self):
@@ -932,12 +957,12 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         if self.setting_date:
             imgdatetime = image['localDateTime'][:18]
             taken = time.strptime(imgdatetime, '%Y-%m-%dT%H:%M:%S')
-            info['Date'] = f"{WEEKDAYS[taken.tm_wday]}, {taken.tm_mday}. {MONTHS[taken.tm_mon - 1]} {taken.tm_year}"
-            info['Time'] = f"{taken.tm_hour:02d}:{taken.tm_min:02d} Uhr"
-            if taken.tm_year < FIRST_EXACT_YEAR and taken.tm_mday == 15:
-                # Estimated date of an old slide
+            info['Date'] = format_date(self.date_format, taken)
+            info['Time'] = ADDON.getLocalizedString(TIME_LABEL).format(format_date(self.time_format, taken))
+            if taken.tm_year < self.setting_exactyear and taken.tm_mday == 15:
+                # Estimated date of an old slide: only the month is known
                 info['Date'] = None
-                info['Time'] = f"{MONTHS[taken.tm_mon - 1]} {taken.tm_year}"
+                info['Time'] = format_date('%B %Y', taken)
         if self.setting_albums and self.setting_albumname:
             info['AlbumName'] = self.current_album['albumName']
         if self.setting_tags:
@@ -973,7 +998,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
     def _set_info_fields(self, image, order):
         # Show "city, country"; the state only when there is no city
         if image.get('Country'):
-            image['Country'] = COUNTRIES.get(image['Country'], image['Country'])
+            image['Country'] = self.countries.get(image['Country'], image['Country'])
         if image.get('City'):
             image['State'] = None
         # Assign whatever info was found into the correct labels

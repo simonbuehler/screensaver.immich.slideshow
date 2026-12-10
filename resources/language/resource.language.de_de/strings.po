@@ -1,10 +1,227 @@
 # Kodi Media Center language file
+# Addon Name: Immich Slideshow
 # Addon id: screensaver.immich.slideshow
 
 msgid ""
 msgstr ""
 "Language: de_DE\n"
 "Content-Type: text/plain; charset=UTF-8\n"
+
+msgctxt "#30100"
+msgid "Basic"
+msgstr "Allgemein"
+
+msgctxt "#30101"
+msgid "Basic screensaver settings"
+msgstr "Grundeinstellungen der Diashow"
+
+msgctxt "#30110"
+msgid "URL of the Immich server"
+msgstr "Adresse des Immich-Servers"
+
+msgctxt "#30111"
+msgid "Where your Immich server runs. Include the protocol (http:// or https://)"
+msgstr "Wo dein Immich-Server läuft, mit Protokoll (http:// oder https://)"
+
+msgctxt "#30120"
+msgid "API key"
+msgstr "API-Schlüssel"
+
+msgctxt "#30121"
+msgid "In Immich open the user settings, tab API Keys, and create a new key. Permissions needed: asset.read, asset.view, asset.download, album.read, and asset.delete for deleting in the picture frame."
+msgstr "In Immich die Benutzereinstellungen öffnen, Reiter API-Schlüssel, und einen neuen Schlüssel anlegen. Nötige Rechte: asset.read, asset.view, asset.download, album.read, und asset.delete zum Löschen im Bilderrahmen."
+
+msgctxt "#30130"
+msgid "Seconds to show each picture"
+msgstr "Sekunden pro Bild"
+
+msgctxt "#30131"
+msgid "How long each picture is shown"
+msgstr "Wie lange jedes Bild zu sehen ist"
+
+msgctxt "#30140"
+msgid "Most pictures shown from one day"
+msgstr "Höchstens so viele Bilder pro Tag"
+
+msgctxt "#30141"
+msgid "The most pictures shown for each date. Zero (0) shows all pictures taken on that date."
+msgstr "So viele Bilder werden höchstens von einem Tag gezeigt. Null (0) zeigt alle Bilder des Tages."
+
+msgctxt "#30150"
+msgid "Dim level"
+msgstr "Abdunkeln"
+
+msgctxt "#30151"
+msgid "Dims the pictures by this percentage"
+msgstr "Dunkelt die Bilder um diesen Prozentsatz ab"
+
+msgctxt "#30200"
+msgid "Display"
+msgstr "Anzeige"
+
+msgctxt "#30201"
+msgid "What is shown with the pictures"
+msgstr "Was zu den Bildern angezeigt wird"
+
+msgctxt "#30210"
+msgid "Show date and time"
+msgstr "Datum und Uhrzeit anzeigen"
+
+msgctxt "#30211"
+msgid "Shows when the picture was taken, in the format of Kodi's regional settings"
+msgstr "Zeigt, wann das Bild aufgenommen wurde, im Format der Kodi-Regionaleinstellungen"
+
+msgctxt "#30220"
+msgid "Show picture texts and place"
+msgstr "Bildtexte und Ort anzeigen"
+
+msgctxt "#30221"
+msgid "Shows headline, caption, sublocation, city, state and country when the picture has them"
+msgstr "Zeigt Überschrift, Beschreibung, Ortsteil, Stadt, Bundesland und Land, wenn das Bild sie hat"
+
+msgctxt "#30230"
+msgid "Show music info while audio plays"
+msgstr "Musikinfo bei Audiowiedergabe anzeigen"
+
+msgctxt "#30231"
+msgid "Shows information about the music that is playing"
+msgstr "Zeigt, welche Musik gerade läuft"
+
+msgctxt "#30240"
+msgid "Show clock"
+msgstr "Uhr anzeigen"
+
+msgctxt "#30241"
+msgid "Shows the current time"
+msgstr "Zeigt die aktuelle Uhrzeit"
+
+msgctxt "#30250"
+msgid "Show burst pictures faster"
+msgstr "Serienbilder schneller zeigen"
+
+msgctxt "#30251"
+msgid "Cameras in burst mode take many almost identical pictures in the same second. When this is on, they are shown quickly one after the other. When it is off, only the first and last of such a group are shown."
+msgstr "Kameras im Serienbildmodus machen viele fast gleiche Bilder in derselben Sekunde. Ist das an, laufen sie schnell hintereinander durch. Ist es aus, werden nur das erste und das letzte einer solchen Gruppe gezeigt."
+
+msgctxt "#30260"
+msgid "Pan across panoramas"
+msgstr "Über Panoramen schwenken"
+
+msgctxt "#30261"
+msgid "Panoramas start at one end and move to the other"
+msgstr "Panoramen starten an einem Ende und laufen zum anderen"
+
+msgctxt "#30270"
+msgid "Ken Burns effect"
+msgstr "Ken-Burns-Effekt"
+
+msgctxt "#30271"
+msgid "Pictures slowly move or zoom while they are shown"
+msgstr "Bilder bewegen oder zoomen sich langsam, während sie zu sehen sind"
+
+msgctxt "#30280"
+msgid "Only favorites"
+msgstr "Nur Favoriten"
+
+msgctxt "#30281"
+msgid "Only days with favorites are used, and only the favorites of those days are shown. With albums, only the favorites in the albums are shown. Without any favorites this setting is ignored."
+msgstr "Nur Tage mit Favoriten werden genommen und davon nur die Favoriten gezeigt. Mit Alben nur die Favoriten in den Alben. Gibt es keine Favoriten, gilt diese Einstellung nicht."
+
+msgctxt "#30290"
+msgid "Only pictures from albums"
+msgstr "Nur Bilder aus Alben"
+
+msgctxt "#30291"
+msgid "Only pictures from the selected albums are shown"
+msgstr "Nur Bilder aus den gewählten Alben werden gezeigt"
+
+msgctxt "#30292"
+msgid "Select albums (or see the selected ones)"
+msgstr "Alben wählen (oder gewählte ansehen)"
+
+msgctxt "#30293"
+msgid "Choose albums from the list of your Immich albums"
+msgstr "Alben aus der Liste deiner Immich-Alben wählen"
+
+msgctxt "#30294"
+msgid "Show album name"
+msgstr "Albumname anzeigen"
+
+msgctxt "#30295"
+msgid "Shows the name of the album of the current picture"
+msgstr "Zeigt den Namen des Albums zum aktuellen Bild"
+
+msgctxt "#30296"
+msgid "Use previews"
+msgstr "Vorschaubilder verwenden"
+
+msgctxt "#30297"
+msgid "Shows the JPEG previews made by Immich instead of the originals. Helps with formats Kodi cannot show. Originals are scaled to the screen in high quality anyway."
+msgstr "Zeigt die JPEG-Vorschauen von Immich statt der Originale. Hilft bei Formaten, die Kodi nicht anzeigen kann. Originale werden ohnehin in hoher Qualität auf den Bildschirm verkleinert."
+
+msgctxt "#30300"
+msgid "Advanced"
+msgstr "Erweitert"
+
+msgctxt "#30301"
+msgid "Better spread of the chosen dates"
+msgstr "Bessere Verteilung der gewählten Tage"
+
+msgctxt "#30310"
+msgid "Read the dates directly from the database"
+msgstr "Tage direkt aus der Datenbank lesen"
+
+msgctxt "#30311"
+msgid "Every date gets the same chance. Not needed for most: the list of days is built through the API as well."
+msgstr "Jeder Tag hat dieselbe Chance. Meist nicht nötig: Die Liste der Tage entsteht auch über die API."
+
+msgctxt "#30320"
+msgid "Host of the Immich database"
+msgstr "Rechner der Immich-Datenbank"
+
+msgctxt "#30321"
+msgid "Where the Immich database runs"
+msgstr "Wo die Immich-Datenbank läuft"
+
+msgctxt "#30330"
+msgid "Port of the Immich database"
+msgstr "Port der Immich-Datenbank"
+
+msgctxt "#30331"
+msgid "Port of the database service of Immich, usually 5432. The port has to be opened in Immich's docker-compose.yml: add \n'ports:\n\t- 5432:5432'\n to the database service."
+msgstr "Port des Datenbankdienstes von Immich, meist 5432. Der Port muss in der docker-compose.yml von Immich freigegeben werden: \n'ports:\n\t- 5432:5432'\n beim Datenbankdienst ergänzen."
+
+msgctxt "#30340"
+msgid "Name of the Immich database"
+msgstr "Name der Immich-Datenbank"
+
+msgctxt "#30341"
+msgid "The value of DB_DATABASE_NAME in Immich's .env file"
+msgstr "Der Wert von DB_DATABASE_NAME in der .env-Datei von Immich"
+
+msgctxt "#30350"
+msgid "User of the Immich database"
+msgstr "Benutzer der Immich-Datenbank"
+
+msgctxt "#30351"
+msgid "The value of DB_USERNAME in Immich's .env file"
+msgstr "Der Wert von DB_USERNAME in der .env-Datei von Immich"
+
+msgctxt "#30360"
+msgid "Password of the Immich database"
+msgstr "Passwort der Immich-Datenbank"
+
+msgctxt "#30361"
+msgid "The value of DB_PASSWORD in Immich's .env file"
+msgstr "Der Wert von DB_PASSWORD in der .env-Datei von Immich"
+
+msgctxt "#30370"
+msgid "Dates before this year are estimates"
+msgstr "Daten vor diesem Jahr sind geschätzt"
+
+msgctxt "#30371"
+msgid "For scanned slides and prints with a guessed date. Before this year pictures are not shown as \"years ago today\", a date on the 15th shows only month and year, and the time is not used to skip similar pictures. 0 = off."
+msgstr "Für eingescannte Dias und Abzüge mit geschätztem Datum. Bilder vor diesem Jahr kommen nicht als „Heute vor … Jahren“, ein Datum am 15. zeigt nur Monat und Jahr, und die Uhrzeit wird nicht genutzt, um ähnliche Bilder auszulassen. 0 = aus."
 
 msgctxt "#30400"
 msgid "Picture frame"
@@ -19,8 +236,8 @@ msgid "Picture frame mode"
 msgstr "Bilderrahmen-Modus"
 
 msgctxt "#30411"
-msgid "Starts the slideshow by itself when the remote is not used. Left/Right: previous/next picture, OK or Play: pause, Down or Menu: delete, Back or Stop: end. Set the Kodi screensaver to "None" when this is on."
-msgstr "Startet die Diashow selbst, wenn die Fernbedienung ruht. Links/Rechts: Bild zurück/vor, OK oder Play: Pause, Runter oder Menü: Löschen, Zurück oder Stop: Ende. Den Kodi-Bildschirmschoner dafür auf "Keiner" stellen."
+msgid "Starts the slideshow by itself when the remote is not used. Left/Right: previous/next picture, OK or Play: pause, Down or Menu: delete, Back or Stop: end. Set the Kodi screensaver to \"None\" when this is on."
+msgstr "Startet die Diashow selbst, wenn die Fernbedienung ruht. Links/Rechts: Bild zurück/vor, OK oder Play: Pause, Runter oder Menü: Löschen, Zurück oder Stop: Ende. Den Kodi-Bildschirmschoner dafür auf „Keiner“ stellen."
 
 msgctxt "#30420"
 msgid "Start after minutes without a key"
@@ -44,7 +261,7 @@ msgstr "Andere Tasten beenden den Bilderrahmen"
 
 msgctxt "#30441"
 msgid "Volume and mute never end it"
-msgstr "Lautstärke und Stumm beenden ihn nie"
+msgstr "Lautstärke und Stummschalten beenden ihn nie"
 
 msgctxt "#30450"
 msgid "Pause ends by itself after minutes (0 = never)"
@@ -52,14 +269,14 @@ msgstr "Pause endet von selbst nach Minuten (0 = nie)"
 
 msgctxt "#30451"
 msgid "A forgotten pause does not stop the show for good"
-msgstr "Eine vergessene Pause hält die Show nicht für immer an"
+msgstr "Eine vergessene Pause hält die Diashow nicht für immer an"
 
 msgctxt "#30460"
 msgid "Pictures kept for going back"
 msgstr "Bilder zum Zurückblättern"
 
 msgctxt "#30461"
-msgid "This many shown pictures stay on disk, so Left shows them again at once"
+msgid "This many shown pictures are kept, so Left shows them again at once"
 msgstr "So viele gezeigte Bilder bleiben gespeichert, damit Links sie sofort wieder zeigt"
 
 msgctxt "#30470"
@@ -80,15 +297,15 @@ msgstr "Bild löschen"
 
 msgctxt "#30474"
 msgid "Move this picture to the Immich trash? It can be restored there for 30 days."
-msgstr "Dieses Bild in den Immich-Papierkorb verschieben? Dort ist es 30 Tage wiederherstellbar."
+msgstr "Dieses Bild in den Immich-Papierkorb legen? Dort lässt es sich 30 Tage lang wiederherstellen."
 
 msgctxt "#30475"
 msgid "Moved to the Immich trash"
-msgstr "In den Immich-Papierkorb verschoben"
+msgstr "In den Immich-Papierkorb gelegt"
 
 msgctxt "#30476"
 msgid "The API key may not delete (permission asset.delete missing)"
-msgstr "Der API-Schlüssel darf nicht löschen (Berechtigung asset.delete fehlt)"
+msgstr "Der API-Schlüssel darf nicht löschen (Recht asset.delete fehlt)"
 
 msgctxt "#30477"
 msgid "Deleting failed"
@@ -96,7 +313,7 @@ msgstr "Löschen fehlgeschlagen"
 
 msgctxt "#30480"
 msgid "Storage for going back (MB)"
-msgstr "Speicher fürs Zurückblättern (MB)"
+msgstr "Speicher zum Zurückblättern (MB)"
 
 msgctxt "#30481"
 msgid "Older pictures are dropped when this is reached. Everything is removed when the show ends."
@@ -108,4 +325,64 @@ msgstr "Code zum Löschen von Bildern"
 
 msgctxt "#30491"
 msgid "Numbers only. Asked once each time the picture frame runs. Empty: deleting is off. The API key needs the asset.delete permission in Immich."
-msgstr "Nur Ziffern. Wird pro Bilderrahmen-Sitzung einmal abgefragt. Leer: Löschen aus. Der API-Schlüssel braucht in Immich die Berechtigung asset.delete."
+msgstr "Nur Ziffern. Wird einmal pro Bilderrahmen-Lauf abgefragt. Leer: Löschen ist aus. Der API-Schlüssel braucht in Immich das Recht asset.delete."
+
+msgctxt "#30500"
+msgid "One year ago today"
+msgstr "Heute vor einem Jahr"
+
+msgctxt "#30501"
+msgid "{0} years ago today"
+msgstr "Heute vor {0} Jahren"
+
+msgctxt "#30502"
+msgid "{0}"
+msgstr "{0} Uhr"
+
+msgctxt "#30503"
+msgid "+ {0} more"
+msgstr "+ {0} weitere"
+
+msgctxt "#30810"
+msgid "Album names"
+msgstr "Albumnamen"
+
+msgctxt "#30820"
+msgid "No albums found"
+msgstr "Keine Alben gefunden"
+
+msgctxt "#30830"
+msgid "Failed to update the album list"
+msgstr "Albumliste konnte nicht gespeichert werden"
+
+msgctxt "#30840"
+msgid "album(s) selected"
+msgstr "Album/Alben gewählt"
+
+msgctxt "#30900"
+msgid "Connection error"
+msgstr "Verbindungsfehler"
+
+msgctxt "#30910"
+msgid "Connection timeout"
+msgstr "Zeitüberschreitung der Verbindung"
+
+msgctxt "#30920"
+msgid "Authorization error"
+msgstr "Fehler bei der Anmeldung"
+
+msgctxt "#30921"
+msgid "The API key may be invalid."
+msgstr "Der API-Schlüssel ist vielleicht ungültig."
+
+msgctxt "#30930"
+msgid "API request failed"
+msgstr "API-Anfrage fehlgeschlagen"
+
+msgctxt "#30931"
+msgid "Status code"
+msgstr "Statuscode"
+
+msgctxt "#30940"
+msgid "Unexpected error"
+msgstr "Unerwarteter Fehler"

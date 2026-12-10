@@ -11,3 +11,9 @@ v1.2.0
 - Improved error handling for network connections
 v1.2.1
 - Fixed /api/search/metadata API call to use boolean True rather than string "true" for value of "withExif" arg.
+v1.3.0
+- Picture frame mode: starts by itself and is controlled with the remote (next, back, pause, delete with a code)
+- "Years ago today" pictures first, shown days and pictures are remembered to avoid repeats
+- Pictures are prepared in the background and scaled to the real screen size, no flicker, downloads kept in RAM
+- English and German texts, date and time follow Kodi's language and regional settings
+- Setting for scanned slides with estimated dates

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="screensaver.immich.slideshow" name="Immich Slideshow" version="1.2.1" provider-name="sfontes">
+<addon id="screensaver.immich.slideshow" name="Immich Slideshow" version="1.3.0" provider-name="sfontes">
 	<requires>
 		<import addon="xbmc.python" version="3.0.0" />
 		<import addon="script.module.iptcinfo3" version="2.1.4+matrix.1" />
@@ -9,9 +9,10 @@
 	<extension point="xbmc.ui.screensaver" library="default.py" />
 	<extension point="xbmc.service" library="service.py" start="login" />
 	<extension point="xbmc.addon.metadata">
-		<summary lang="en_GB">Slideshow of pictures from the [I]Immich Database[/I]</summary>
-		<description lang="en_GB">This screensaver uses the [I]immich[/I] API to show groups of pictures that were all taken on the same date. A date is chosen at random, then pictures from the chosen date are displayed, ordered by time taken. After some number of pictures are displayed, the next random date is chosen. This allows you to see random selections from your picture collection, but within the context of other pictures from the same event.
-		</description>
+		<summary lang="en_GB">Slideshow and picture frame for your [I]Immich[/I] pictures</summary>
+		<summary lang="de_DE">Diashow und Bilderrahmen für deine [I]Immich[/I]-Bilder</summary>
+		<description lang="en_GB">Shows groups of pictures from [I]Immich[/I] that were all taken on the same day. Days are chosen at random, with "years ago today" pictures first, and days and pictures already shown are avoided. It runs as a screensaver, or as a picture frame that starts by itself and is controlled with the remote: next, back, pause, and delete to the Immich trash with a code.</description>
+		<description lang="de_DE">Zeigt Gruppen von [I]Immich[/I]-Bildern, die am selben Tag aufgenommen wurden. Die Tage werden zufällig gewählt, Bilder von „Heute vor … Jahren“ zuerst, und schon gezeigte Tage und Bilder werden vermieden. Läuft als Bildschirmschoner oder als Bilderrahmen, der von selbst startet und sich mit der Fernbedienung steuern lässt: vor, zurück, Pause und mit Code in den Immich-Papierkorb löschen.</description>
 		<platform>all</platform>
 		<license>GPL-2.0-only</license>
 		<forum>https://forum.kodi.tv/showthread.php?tid=380031</forum>
