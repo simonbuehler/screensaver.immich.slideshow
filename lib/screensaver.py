@@ -122,7 +122,7 @@ MAX_NAMES = 6
 MIN_GAP = 45                # seconds between two shown pictures of a day, if there are enough others
 # Memory of what was shown, kept across starts of the show (2026-12-09)
 SHOWN_FILE = ADDON_USERDATA_FOLDER / "shown.json"
-SHOWN_DAYS = 500            # these days are avoided when another one is free
+SHOWN_DAYS_S = 7 * 86400    # a picked day is avoided this long while its year has other days
 SHOWN_IMAGES = 200000       # these pictures are avoided while a day still has others (in effect all)
 MEMORY_GAP = 3 * 3600       # a "years ago today" day comes back after this many seconds at the earliest
 SHOWN_SAVE_EVERY = 600      # seconds; limits writes to the disk
@@ -472,11 +472,13 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             photos = [y for y in years if int(y) >= self.setting_exactyear]
             if slides and photos:
                 years = slides if random.random() < SLIDE_SHARE else photos
-        for _ in range(20):
-            year = random.choices(years, [len(days[y]) ** 0.5 for y in years])[0]
-            day = random.choice(days[year])
-            if day not in self.shown_days:
-                break
+        year = random.choices(years, [len(days[y]) ** 0.5 for y in years])[0]
+        free = [d for d in days[year] if now - self.shown_days.get(d, 0) > SHOWN_DAYS_S]
+        if free:
+            day = random.choice(free)
+        else:
+            # Every day of this year came lately: the one that waited longest
+            day = min(days[year], key=lambda d: self.shown_days.get(d, 0))
         with self.shown_lock:
             self.shown_days[day] = now
         return day
@@ -500,7 +502,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         self.shown_saved = time.monotonic()
         newest = lambda d, n: dict(sorted(d.items(), key=lambda kv: kv[1])[-n:])
         with self.shown_lock:
-            self.shown_days = newest(self.shown_days, SHOWN_DAYS)
+            self.shown_days = {d: t for d, t in self.shown_days.items() if time.time() - t < SHOWN_DAYS_S}
             self.shown_images = newest(self.shown_images, SHOWN_IMAGES)
             self.shown_memories = {d: t for d, t in self.shown_memories.items() if time.time() - t < 2 * 86400}
         try:

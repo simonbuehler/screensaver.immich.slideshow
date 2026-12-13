@@ -22,7 +22,7 @@ Beruht auf [smfontes/screensaver.immich.slideshow](https://github.com/smfontes/s
   zuerst und danach ab und zu wieder, jeder solche Tag höchstens alle 3 Stunden, mit dem
   Hinweis „Heute vor 3 Jahren“.
 - **Weniger Wiederholungen**: Gezeigte Tage und Bilder werden über Neustarts hinweg
-  gemerkt (die letzten 500 Tage, jedes Bild). Ein Tag, dessen Bilder alle schon liefen, wird
+  gemerkt (Tage 7 Tage lang, jedes Bild). Ein Tag, dessen Bilder alle schon liefen, wird
   übersprungen. Wenn alles einmal lief, kommen die am längsten nicht gezeigten Bilder zuerst.
 - **Über den Tag verteilt**: Die Bilder eines Tages werden über seine Stunden verteilt
   ausgewählt, Bilder innerhalb derselben Minute werden ausgedünnt.

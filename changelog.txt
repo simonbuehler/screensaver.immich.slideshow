@@ -23,3 +23,5 @@ v1.3.1
 - Fixed: the show ended after a long pause, a lost picture file ended the show
 - Fixed: day number missing in dates with a %-d format
 - Fixed: Right pressed just as the picture changed by itself skipped the new picture too
+v1.3.2
+- A shown day is avoided for 7 days instead of for the last 500 picks (often only 2-3 hours); when every day of the picked year came lately, the one that waited longest is used

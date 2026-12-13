@@ -17,7 +17,7 @@ Based on [smfontes/screensaver.immich.slideshow](https://github.com/smfontes/scr
   very many pictures are damped, so a busy phone year does not take over.
 - **Years ago today first**: pictures from today's date in earlier years come up first and
   then now and then, each day at most every 3 hours, with a "3 years ago today" label.
-- **Fewer repeats**: shown days and pictures are remembered across starts (last 500 days,
+- **Fewer repeats**: shown days and pictures are remembered across starts (days for 7 days,
   every picture). A day whose pictures were all shown is skipped. Once everything was shown,
   the pictures shown longest ago come first.
 - **Spread over the day**: pictures of a day are picked spread over its hours, and
