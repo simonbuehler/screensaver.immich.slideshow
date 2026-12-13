@@ -22,3 +22,4 @@ v1.3.1
 - Every shown picture is remembered, not only the last 10,000; when all were shown, the ones shown longest ago come first
 - Fixed: the show ended after a long pause, a lost picture file ended the show
 - Fixed: day number missing in dates with a %-d format
+- Fixed: Right pressed just as the picture changed by itself skipped the new picture too

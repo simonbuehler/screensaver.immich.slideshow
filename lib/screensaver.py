@@ -130,6 +130,7 @@ MAX_EXHAUSTED_DAYS = 10     # days in a row with only known pictures, then known
 # Descriptions written by the camera, not by a person
 CAMERA_TEXT = re.compile(r'(?i)^(olympus digital camera|dcim\\.*|creator: gd-jpeg.*|intel\(r\) jpeg.*|[\W_]*)$')
 FADE_MS = 1500          # same value as the fades in the skin xml
+LATE_KEY_S = 1.0        # Right this soon after a change by time was meant for the picture before
 PRELOAD_S = 0.4         # time for Kodi to load a picture into the hidden control before it fades in
 # Strings of Kodi itself: weekdays Monday..Sunday, months January..December, and their short forms
 KODI_WEEKDAYS, KODI_MONTHS = 11, 21
@@ -583,6 +584,7 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         # Pictures already shown, so Left can go back; self.pos is the one on screen
         self.history = []
         self.pos = -1
+        self.changed_by_time = False
         stream = self._new_images()
         while not self._aborted():
             if self.pos + 1 < len(self.history):
@@ -633,8 +635,10 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.switched_at = time.monotonic()
 
             # display the image for the specified amount of time, or until Left or Right
-            if self._wait(timetowait / 1000) == 'prev':
+            result = self._wait(timetowait / 1000)
+            if result == 'prev':
                 self.pos -= 2
+            self.changed_by_time = result is None
             self._delete_temporary_files()
             # swap to next image control
             control_index = 0 if control_index == 1 else 1
@@ -680,6 +684,9 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             command, self.command = self.command, None
             if command == 'delete':
                 command = self._delete_current()
+            if command == 'next' and self.changed_by_time and now - self.switched_at < LATE_KEY_S:
+                # The picture changed by itself just before the key: do not skip the new one as well
+                command = None
             if command in ('next', 'prev'):
                 if now - self.switched_at < FADE_MS / 1000:
                     # The other control is still fading out and gets the next picture: wait for the end
