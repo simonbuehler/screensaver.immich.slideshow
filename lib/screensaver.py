@@ -115,6 +115,7 @@ EXCEPTION_TYPE_NOT_HANDLED = 30940
 DAYS_FILE = ADDON_USERDATA_FOLDER / "days.json"
 DAYS_MAX_AGE = 7 * 86400    # rebuild the list of days once a week
 MEMORY_SHARE = 0.2          # share of the groups that are "years ago today"
+SLIDE_SHARE = 0.1           # share of the other groups from years with estimated dates (setting exactyear)
 MIN_SHORT_SIDE = 450
 MAX_RATIO = 5
 MAX_NAMES = 6
@@ -122,7 +123,7 @@ MIN_GAP = 45                # seconds between two shown pictures of a day, if th
 # Memory of what was shown, kept across starts of the show (2026-12-09)
 SHOWN_FILE = ADDON_USERDATA_FOLDER / "shown.json"
 SHOWN_DAYS = 500            # these days are avoided when another one is free
-SHOWN_IMAGES = 10000        # these pictures are avoided while a day still has others
+SHOWN_IMAGES = 200000       # these pictures are avoided while a day still has others (in effect all)
 MEMORY_GAP = 3 * 3600       # a "years ago today" day comes back after this many seconds at the earliest
 SHOWN_SAVE_EVERY = 600      # seconds; limits writes to the disk
 MAX_EXHAUSTED_DAYS = 10     # days in a row with only known pictures, then known ones are fine again
@@ -464,6 +465,12 @@ class Screensaver(xbmcgui.WindowXMLDialog):
         # Square root: years with many days come more often, but do not push out the others
         days = self.days
         years = list(days)
+        if self.setting_exactyear:
+            # Slides have few guessed days with many pictures each: they get a fixed share instead
+            slides = [y for y in years if int(y) < self.setting_exactyear]
+            photos = [y for y in years if int(y) >= self.setting_exactyear]
+            if slides and photos:
+                years = slides if random.random() < SLIDE_SHARE else photos
         for _ in range(20):
             year = random.choices(years, [len(days[y]) ** 0.5 for y in years])[0]
             day = random.choice(days[year])
@@ -768,7 +775,9 @@ class Screensaver(xbmcgui.WindowXMLDialog):
             self.exhausted_days += 1
             if self.exhausted_days <= MAX_EXHAUSTED_DAYS:
                 return []
-            fresh = all_images_for_date
+            # Everything was shown already: the half that was shown longest ago
+            fresh = sorted(all_images_for_date, key=lambda image: self.shown_images[image['id']])
+            fresh = fresh[:max(1, (len(fresh) + 1) // 2)]
         self.exhausted_days = 0
         all_images_for_date = fresh
         if self.setting_limit and not self.setting_burst:

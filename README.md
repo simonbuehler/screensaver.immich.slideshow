@@ -18,7 +18,8 @@ Based on [smfontes/screensaver.immich.slideshow](https://github.com/smfontes/scr
 - **Years ago today first**: pictures from today's date in earlier years come up first and
   then now and then, each day at most every 3 hours, with a "3 years ago today" label.
 - **Fewer repeats**: shown days and pictures are remembered across starts (last 500 days,
-  last 10,000 pictures). A day whose pictures were all shown is skipped.
+  every picture). A day whose pictures were all shown is skipped. Once everything was shown,
+  the pictures shown longest ago come first.
 - **Spread over the day**: pictures of a day are picked spread over its hours, and
   pictures taken within a minute of each other are thinned out.
 - **Filters**: only favorites, only selected albums, tiny pictures and film strip scans left out.
@@ -114,6 +115,8 @@ starts again.
 Old slides and prints often get a guessed date when they are scanned. Set "Dates before
 this year are estimates" to the year your exact dates start, for example 2000. Pictures
 before that year then:
+- get a fixed 10 % of the days picked (outside "years ago today"), because their few guessed
+  days hold many pictures each,
 - do not come up as "years ago today",
 - show only month and year when the day is the 15th (a common guess for "some time that month"),
 - are not thinned out by their time, since a guessed time says nothing about similar pictures.

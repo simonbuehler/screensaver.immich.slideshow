@@ -17,3 +17,8 @@ v1.3.0
 - Pictures are prepared in the background and scaled to the real screen size, no flicker, downloads kept in RAM
 - English and German texts, date and time follow Kodi's language and regional settings
 - Setting for scanned slides with estimated dates
+v1.3.1
+- Scanned slides (dates before the set year) get a fixed 10 % of the days
+- Every shown picture is remembered, not only the last 10,000; when all were shown, the ones shown longest ago come first
+- Fixed: the show ended after a long pause, a lost picture file ended the show
+- Fixed: day number missing in dates with a %-d format

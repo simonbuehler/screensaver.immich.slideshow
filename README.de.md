@@ -22,8 +22,8 @@ Beruht auf [smfontes/screensaver.immich.slideshow](https://github.com/smfontes/s
   zuerst und danach ab und zu wieder, jeder solche Tag höchstens alle 3 Stunden, mit dem
   Hinweis „Heute vor 3 Jahren“.
 - **Weniger Wiederholungen**: Gezeigte Tage und Bilder werden über Neustarts hinweg
-  gemerkt (die letzten 500 Tage, die letzten 10.000 Bilder). Ein Tag, dessen Bilder alle
-  schon liefen, wird übersprungen.
+  gemerkt (die letzten 500 Tage, jedes Bild). Ein Tag, dessen Bilder alle schon liefen, wird
+  übersprungen. Wenn alles einmal lief, kommen die am längsten nicht gezeigten Bilder zuerst.
 - **Über den Tag verteilt**: Die Bilder eines Tages werden über seine Stunden verteilt
   ausgewählt, Bilder innerhalb derselben Minute werden ausgedünnt.
 - **Filter**: nur Favoriten, nur gewählte Alben; winzige Bilder und Filmstreifen-Scans
@@ -123,6 +123,8 @@ wieder startet.
 Alte Dias und Abzüge bekommen beim Einscannen oft ein geschätztes Datum. Stell „Daten vor
 diesem Jahr sind geschätzt“ auf das Jahr, ab dem deine Daten stimmen, zum Beispiel 2000.
 Bilder vor diesem Jahr dann:
+- bekommen fest 10 % der ausgewählten Tage (außerhalb von „Heute vor … Jahren“), weil ihre
+  wenigen geschätzten Tage jeweils viele Bilder enthalten,
 - kommen nicht als „Heute vor … Jahren“,
 - zeigen nur Monat und Jahr, wenn der Tag der 15. ist (ein üblicher Schätzwert für „irgendwann in dem Monat“),
 - werden nicht nach ihrer Uhrzeit ausgedünnt, weil eine geschätzte Uhrzeit nichts über ähnliche Bilder sagt.
